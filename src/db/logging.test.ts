@@ -77,14 +77,13 @@ describe('gym logging', () => {
     expect((await db.sessions.get(key.sessionId))?.srpe).toBe(385)
   })
 
-  it('marks it partial when an exercise is skipped, and done again when unskipped and logged', async () => {
+  it('counts a finished session as done with an exercise skipped or sets short, and keeps the skip', async () => {
     await saveSet(key, squat, 1, { weight: 80, reps: 5 })
-    await saveSet(key, squat, 2, { weight: 80, reps: 5 })
     await setSkipped(key, calf, true)
     await finishSession(key, { sessionRpe: 6, durationMin: 40 })
-    expect(await status()).toBe('partial')
+    expect(await status()).toBe('done')
+    expect((await db.exerciseLogs.get('s-ps-2026-12-10-am-te-calf'))?.status).toBe('skipped')
     await setSkipped(key, calf, false)
-    await saveSet(key, calf, 1, { weight: 100, reps: 10 })
     expect(await status()).toBe('done')
   })
 

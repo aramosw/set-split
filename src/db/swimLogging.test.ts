@@ -143,33 +143,20 @@ describe('swim logging', () => {
     expect((await db.sessions.get(key.sessionId))?.srpe).toBe(540)
   })
 
-  it('is partial when a set is skipped, missing or has no values', async () => {
-    await logAll()
+  it('counts a finished swim as done with a set skipped, missing or without times', async () => {
+    await warmUpDone()
     await setSwimStatus(key, { set: set('tss-speed') }, 'skipped')
     await finishSession(key, { sessionRpe: 6, durationMin: 90 })
-    expect(await status()).toBe('partial')
-    await saveSwimSet(key, { set: set('tss-speed') }, { status: 'done' })
     expect(await status()).toBe('done')
-    await setSwimStatus(key, { set: set('tss-kick') }, 'open')
-    expect(await status()).toBe('partial')
+    await saveSwimSet(key, { set: set('tss-main') }, { detailLevel: 'per_rep' })
+    expect(await status()).toBe('done')
   })
 
-  it('counts an empty timed block as not logged', async () => {
+  it('stays planned until finished, and clears a left-out block when restored', async () => {
     await warmUpDone()
-    await saveSwimSet(key, { set: set('tss-speed') }, { detailLevel: 'per_rep' })
-    await saveSwimSet(key, { set: set('tss-main') }, { firstS: 45 })
-    await finishSession(key, { sessionRpe: 6, durationMin: 90 })
-    expect(await status()).toBe('partial')
-  })
-
-  it('ignores blocks left out this week', async () => {
-    await warmUpDone()
-    await saveSwimSet(key, { set: set('tss-main') }, { firstS: 45 })
     await setSwimOverride(PS, 'tss-speed', { omit: true })
-    await finishSession(key, { sessionRpe: 6, durationMin: 90 })
-    expect(await status()).toBe('done')
+    expect(await status()).toBe('planned')
     await setSwimOverride(PS, 'tss-speed', undefined)
-    expect(await status()).toBe('partial')
     expect((await db.plannedSessions.get(PS))?.swimOverrides).toEqual({})
   })
 

@@ -3,9 +3,7 @@
 // per set number), so sync merges them instead of duplicating.
 import { newId } from '../lib/exercises'
 import { hasValues } from '../lib/history'
-import { plannedExercises } from '../lib/prescription'
-import { deriveStatus, deriveSwimStatus, srpe } from '../lib/status'
-import { plannedSwimSets } from '../lib/swimPlan'
+import { srpe } from '../lib/status'
 import { addDays, type IsoDate } from '../lib/dates'
 import { db } from './db'
 import { patch, remove, save, transact } from './repo'
@@ -286,40 +284,15 @@ export async function removePlanned(plannedSessionId: string): Promise<boolean> 
   })
 }
 
-/** Recomputes the planned session's status from its log, once the session is finished. */
+/**
+ * DASH-2: a finished gym or swim session is done, whatever was skipped or left blank in it; the
+ * skips stay visible in the log. Finishing is the athlete's call, so the status follows it.
+ */
 export async function refreshStatus(sessionId: string): Promise<void> {
   const session = await db.sessions.get(sessionId)
   if (!session?.plannedSessionId || session.finishedAt === undefined) return
   const planned = await db.plannedSessions.get(session.plannedSessionId)
-  if (!planned) return
-  if (session.kind === 'swim') {
-    const sets = plannedSwimSets(planned, await db.templateSwimSets.where('templateId').equals(planned.templateId).toArray())
-    const logs = await db.swimSetLogs.where('sessionId').equals(sessionId).toArray()
-    const byId = new Map(logs.map((l) => [l.id, l]))
-    const status = deriveSwimStatus({
-      finished: true,
-      planned: sets,
-      logFor: (p) =>
-        // Before blocks, warm-up, technique, kick and cool-down were logged once per section.
-        byId.get(swimSetLogIdFor(sessionId, p.id)) ?? byId.get(sectionLogIdFor(sessionId, p.section)),
-      reps: await db.swimReps.where('sessionId').equals(sessionId).toArray(),
-    })
-    if (status !== planned.status) await patch('plannedSessions', planned.id, { status })
-    return
-  }
-  const items = await db.templateExercises.where('templateId').equals(planned.templateId).toArray()
-  const logs = await db.exerciseLogs.where('sessionId').equals(sessionId).toArray()
-  const sets = await db.setLogs.where('sessionId').equals(sessionId).toArray()
-  const status = deriveStatus({
-    finished: true,
-    planned: plannedExercises(planned, items).map(({ item, target }) => ({
-      templateExerciseId: item.id,
-      sets: target.sets,
-    })),
-    logs,
-    sets,
-  })
-  if (status !== planned.status) await patch('plannedSessions', planned.id, { status })
+  if (planned && planned.status !== 'done') await patch('plannedSessions', planned.id, { status: 'done' })
 }
 
 /**
