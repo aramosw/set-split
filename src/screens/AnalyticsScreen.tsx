@@ -288,16 +288,49 @@ function GymCard({ lifts, noMainLifts }: { lifts: LiftTrend[]; noMainLifts: bool
 // Swim
 
 function SwimCard({ swim }: { swim: SwimTrends }) {
-  const empty = swim.speedBests.length === 0 && swim.strokeVsPace.length === 0 && swim.breastAerobic.length === 0
+  const timed = swim.speedBests.length > 0 || swim.breastAerobic.length > 0
+  const empty = !timed && swim.strokeVsPace.length === 0 && swim.counts.length === 0 && swim.racePace.length === 0
   return (
     <section className="card panel" aria-labelledby="swim-heading">
       <div className="card__head">
         <h2 id="swim-heading" className="card__title">
           Swim
         </h2>
-        <span className="muted">Higher on the chart is faster</span>
+        {timed && <span className="muted">Times: higher is faster</span>}
       </div>
-      {empty && <p className="muted">Log speed or breaststroke sets rep by rep to see them here.</p>}
+      {empty && <p className="muted">Log stroke counts, reps held or times to see them here.</p>}
+      {swim.racePace.map((g) => (
+        <div key={g.label} className="analytics__series">
+          <h3 className="analytics__series-title">Race-Pace Reps Held · {g.label}</h3>
+          <LineChart
+            label={`Race-pace ${g.label} reps held before the first miss`}
+            colour="var(--chart-swim)"
+            format={(v) => `${v} held`}
+            formatTick={String}
+            whole
+            points={g.points.map((p) => ({ date: p.date, value: p.held, detail: `of ${p.reps}` }))}
+          />
+        </div>
+      ))}
+      {swim.counts.map((g) => (
+        <div key={g.label} className="analytics__series">
+          <h3 className="analytics__series-title">
+            {g.unit === 'kicks' ? 'Kicks' : 'Strokes'} · {g.label}
+          </h3>
+          <LineChart
+            label={`${g.unit} per length, ${g.label}`}
+            colour="var(--chart-swim)"
+            format={(v) => `${v} ${g.unit}`}
+            formatTick={String}
+            whole
+            points={g.points.map((p) => ({
+              date: p.date,
+              value: p.value,
+              detail: p.first !== undefined && p.last !== undefined && p.first !== p.last ? `first ${p.first}, last ${p.last}` : undefined,
+            }))}
+          />
+        </div>
+      ))}
       {swim.speedBests.map((g) => (
         <div key={g.label} className="analytics__series">
           <h3 className="analytics__series-title">Speed Best · {g.label}</h3>
@@ -340,7 +373,7 @@ function SwimCard({ swim }: { swim: SwimTrends }) {
           />
         </div>
       ))}
-      {(swim.speedBests.length > 0 || swim.breastAerobic.length > 0) && (
+      {timed && (
         <div className="chart__legend">
           <Key colour="var(--chart-swim)" shape="dot">
             Video or watch

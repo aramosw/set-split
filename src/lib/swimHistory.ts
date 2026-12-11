@@ -51,6 +51,7 @@ export function summariseSwimSet(log: SwimSetLog, reps: SwimRep[] = []): string 
     const sc = sorted.filter((r) => r.strokeCount !== undefined).map((r) => r.strokeCount)
     if (sc.length) parts.push(`SC ${sc.join('/')}`)
   }
+  if (log.repsHeld !== undefined) parts.push(`held ${log.repsHeld}${log.reps ? ` of ${log.reps}` : ''}`)
   if (log.setRpe !== undefined) parts.push(`RPE ${log.setRpe}`)
   return parts.join(' · ') || 'no times'
 }

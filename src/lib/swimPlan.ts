@@ -113,3 +113,22 @@ export function swimLines(
   lines.push(`≈ ${totalDistance(list).toLocaleString('en-GB')} m`)
   return lines
 }
+
+/**
+ * A set's name, from the wording convention "Name · equipment or start · cue": the first part,
+ * plus fins or no fins when that's the second ("UDK · no fins"), since that changes the counts.
+ */
+export function swimSetName(description: string): string {
+  const [name = '', second = ''] = description.split(' · ').map((p) => p.trim())
+  return /^(no )?fins$/i.test(second) ? `${name} · ${second}` : name
+}
+
+/** Race-pace sets ("Race-pace 25s · …") record the reps held on target before the first miss. */
+export function isRacePace(description: string): boolean {
+  return /^race[- ]?pace/i.test(description.trim())
+}
+
+/** Kick sets and UDK count kicks; everything else counts strokes. */
+export function countsKicks(name: string): boolean {
+  return /\b(udk|kick)/i.test(name)
+}

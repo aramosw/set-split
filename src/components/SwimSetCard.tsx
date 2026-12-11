@@ -6,7 +6,7 @@ import type { SwimDetailLevel, SwimRep, SwimSetLog } from '../db/types'
 import type { SwimSetRow } from '../hooks/useSwimLog'
 import { formatDayMonth } from '../lib/dates'
 import { summariseSwimSet } from '../lib/swimHistory'
-import { blockLabel, formatSwimSet, formatVolume, isTimedBlock } from '../lib/swimPlan'
+import { blockLabel, formatSwimSet, formatVolume, isRacePace, isTimedBlock } from '../lib/swimPlan'
 import { DEFAULT_TIME_SOURCE, formatSwimTime } from '../lib/swimTime'
 import { Icon } from './Icon'
 import { NumberInput, RpeKeys, SourcePicker, TextInput, TimeInput } from './inputs'
@@ -108,6 +108,20 @@ export function SwimSetCard({ sessionKey, row, number }: { sessionKey: SessionKe
             ))}
           </div>
 
+          {set && isRacePace(set.description) && (
+            <label className="field swim-card__held">
+              <span>Reps Held</span>
+              <NumberInput
+                label={`${label} reps held before the first miss`}
+                placeholder={`of ${set.reps}`}
+                value={log?.repsHeld}
+                onChange={(repsHeld) =>
+                  save(repsHeld !== undefined && !done ? { repsHeld, status: 'done', detailLevel: mode ?? 'summary' } : { repsHeld })
+                }
+              />
+              <small className="muted">Before the first miss. Held them all: {set.reps}</small>
+            </label>
+          )}
           {mode === 'summary' && <SummaryFields label={label} log={log} save={save} />}
           {mode === 'per_rep' && (
             <RepRows

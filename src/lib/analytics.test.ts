@@ -171,6 +171,36 @@ describe('swimTrends', () => {
     ])
   })
 
+  it('charts stroke and kick counts per set name, with this week’s name, and race-pace reps held', () => {
+    const udkFins: TemplateSwimSet = { ...tplSpeed, id: 'tss-fins', section: 'technique', description: 'UDK · fins · wave starts at the chest' }
+    const udkBare: TemplateSwimSet = { ...tplSpeed, id: 'tss-bare', section: 'technique', reps: 5, description: 'UDK · no fins · E1 trials' }
+    const max: TemplateSwimSet = { ...tplSpeed, id: 'tss-max', distanceM: 25, stroke: 'breast', description: 'Max sprint · long stroke' }
+    const race: TemplateSwimSet = { ...tplSpeed, id: 'tss-race', section: 'anaerobic', reps: 16, distanceM: 25, description: 'Race-pace 25s · miss: sit out 1' }
+    const a = session('2026-12-09', { kind: 'swim', plannedSessionId: 'ps-a' })
+    const b = session('2026-12-11', { kind: 'swim', plannedSessionId: 'ps-b' })
+    const p = planned('ps-a', 'w1', '2026-12-09', { swimOverrides: { 'tss-max': { description: 'Tempo ladder · rate up each rep' } } })
+    const fins = log(b, udkFins, { detailLevel: 'summary', scFirst: 12, scLast: 14 })
+    const bare = log(b, udkBare, { detailLevel: 'summary', scFirst: 10, scLast: 11 })
+    const maxA = log(a, max)
+    const maxB = log(b, max)
+    const raceA = log(a, race, { detailLevel: 'summary', reps: 16, repsHeld: 13 })
+    const reps = [
+      { ...rep(maxA, 1, 0, 9), timeS: undefined },
+      { ...rep(maxA, 2, 0, 10), timeS: undefined },
+      { ...rep(maxB, 1, 0, 9), timeS: undefined },
+    ]
+    const t = swimTrends([a, b], [fins, bare, maxA, maxB, raceA], reps, [udkFins, udkBare, max, race], '2026-12-01', '2026-12-31', [p])
+
+    expect(t.counts).toEqual([
+      { label: 'Tempo ladder · 25 m breast', unit: 'strokes', points: [{ date: '2026-12-09', value: 9.5, first: 9, last: 10 }] },
+      { label: 'UDK · fins · 15 m free', unit: 'kicks', points: [{ date: '2026-12-11', value: 13, first: 12, last: 14 }] },
+      { label: 'UDK · no fins · 15 m free', unit: 'kicks', points: [{ date: '2026-12-11', value: 10.5, first: 10, last: 11 }] },
+      { label: 'Max sprint · 25 m breast', unit: 'strokes', points: [{ date: '2026-12-11', value: 9, first: 9, last: 9 }] },
+    ])
+    expect(t.racePace).toEqual([{ label: '25 m free', points: [{ date: '2026-12-09', held: 13, reps: 16 }] }])
+    expect(t.speedBests).toEqual([])
+  })
+
   it('leaves out skipped blocks and blocks added without a template set', () => {
     const a = session('2026-12-07', { kind: 'swim' })
     const skipped = log(a, tplSpeed, { status: 'skipped' })

@@ -113,7 +113,7 @@ export function useAnalytics(blockId: string | undefined, today: IsoDate): Analy
       .sort((a, b) => a.startDate.localeCompare(b.startDate))
       .at(-1)
     const testWeeks = [...(baseline ? [baseline] : []), ...weeks.filter(started)]
-    const swim = swimTrends(rows.sessions, rows.swimSetLogs, rows.swimReps, rows.templateSwimSets, from, to)
+    const swim = swimTrends(rows.sessions, rows.swimSetLogs, rows.swimReps, rows.templateSwimSets, from, to, rows.plannedSessions)
     const engine = fatigueEngine(rows, t.thresholds, { strokeCountStrokes: fs.strokeCountStrokes })
 
     return {

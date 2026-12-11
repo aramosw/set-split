@@ -286,6 +286,8 @@ export interface SwimSetLog extends Row {
   maxS?: number
   scFirst?: number
   scLast?: number
+  /** Race-pace sets: reps held on target before the first miss (all of them: the set's reps). */
+  repsHeld?: number
   /** Source and precision (s) of the times (SWIM-6). */
   source: ValueSource
   precisionS: number

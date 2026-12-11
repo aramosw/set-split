@@ -20,6 +20,7 @@ import { addDays, type IsoDate } from './dates'
 import type { FatigueEngine, FatigueLevel } from './fatigue'
 import { testLoad, type LoadEntry } from './load'
 import { isComplete } from '../db/readiness'
+import { countsKicks, effectiveSwimSet, isRacePace, swimSetName } from './swimPlan'
 import { TIME_PRECISION_S } from './swimTime'
 import type { TestDef } from './testBattery'
 import type { MetricDef } from './metricCatalogue'
@@ -266,6 +267,20 @@ export interface StrokePoint {
   strokeCount: number
 }
 
+export interface CountGroup {
+  /** "Max sprint · 25 m breast" */
+  label: string
+  unit: 'strokes' | 'kicks'
+  /** Mean count per session, with the first and last rep's. */
+  points: Array<{ date: IsoDate; value: number; first?: number; last?: number }>
+}
+
+export interface RacePaceGroup {
+  /** "25 m free" */
+  label: string
+  points: Array<{ date: IsoDate; held: number; reps: number }>
+}
+
 export interface SwimTrends {
   /** Best rep of per-rep speed blocks, per distance and stroke, per session. */
   speedBests: SwimGroup[]
@@ -273,11 +288,18 @@ export interface SwimTrends {
   strokeVsPace: Array<{ label: string; points: StrokePoint[] }>
   /** Breaststroke aerobic blocks: mean pace per 100 m, and mean stroke count, per session. */
   breastAerobic: Array<{ date: IsoDate; pace100S: number; strokeCount?: number; paceClock: boolean }>
+  /** Stroke or kick counts per set name, distance and stroke: they need no clock. */
+  counts: CountGroup[]
+  /** Race-pace sets: reps held on target before the first miss, per session. */
+  racePace: RacePaceGroup[]
 }
 
 const isBreast = (stroke?: string) => !!stroke && stroke.toLowerCase().startsWith('breast')
 
-/** Swim trends from sessions between `from` and `to`. Blocks added without a template set are left out. */
+/**
+ * Swim trends from sessions between `from` and `to`. Blocks added without a template set are left
+ * out. Planned sessions give each set as it was that week (its week edits), for names and counts.
+ */
 export function swimTrends(
   sessions: Session[],
   logs: SwimSetLog[],
@@ -285,11 +307,13 @@ export function swimTrends(
   templateSets: TemplateSwimSet[],
   from: IsoDate,
   to: IsoDate,
+  plannedSessions: PlannedSession[] = [],
 ): SwimTrends {
   const inRange = new Map(
     sessions.filter((s) => s.finishedAt !== undefined && s.date >= from && s.date <= to).map((s) => [s.id, s]),
   )
   const sets = new Map(templateSets.map((t) => [t.id, t]))
+  const planned = new Map(plannedSessions.map((p) => [p.id, p]))
   const repsByLog = new Map<string, SwimRep[]>()
   for (const r of reps) repsByLog.set(r.swimSetLogId, [...(repsByLog.get(r.swimSetLogId) ?? []), r])
 
@@ -297,8 +321,12 @@ export function swimTrends(
     .filter((l) => inRange.has(l.sessionId) && l.status !== 'skipped' && l.templateSwimSetId && sets.has(l.templateSwimSetId))
     .map((l) => {
       const t = sets.get(l.templateSwimSetId!)!
-      const distanceM = l.distanceM ?? t.distanceM
-      return { log: l, t, distanceM, label: `${distanceM} m ${t.stroke}`.trim(), date: inRange.get(l.sessionId)!.date }
+      const session = inRange.get(l.sessionId)!
+      const week = session.plannedSessionId ? planned.get(session.plannedSessionId)?.swimOverrides?.[t.id] : undefined
+      const eff = effectiveSwimSet(t, week)
+      const distanceM = l.distanceM ?? eff.distanceM
+      const label = `${distanceM} m ${t.stroke}`.trim()
+      return { log: l, t, eff, distanceM, label, date: session.date }
     })
     .sort((a, b) => a.date.localeCompare(b.date))
 
@@ -349,7 +377,48 @@ export function swimTrends(
     aerobic.set(u.date, day)
   }
 
+  // Stroke or kick counts, per set name, distance and stroke
+  const counts = new Map<string, { unit: CountGroup['unit']; byDate: Map<IsoDate, { all: number[]; first?: number; last?: number }> }>()
+  for (const u of usable) {
+    let all: number[] = []
+    let first: number | undefined
+    let last: number | undefined
+    if (u.log.detailLevel === 'per_rep') {
+      const rs = (repsByLog.get(u.log.id) ?? []).filter((r) => r.strokeCount !== undefined).sort((a, b) => a.repNo - b.repNo)
+      all = rs.map((r) => r.strokeCount!)
+      first = all[0]
+      last = all.at(-1)
+    } else if (u.log.detailLevel === 'summary') {
+      first = u.log.scFirst
+      last = u.log.scLast
+      all = [first, last].filter((x): x is number => x !== undefined)
+    }
+    if (all.length === 0) continue
+    const name = swimSetName(u.eff.description)
+    const label = name ? `${name} · ${u.label}` : u.label
+    const group = counts.get(label) ?? { unit: countsKicks(name) ? 'kicks' : 'strokes', byDate: new Map() }
+    const day = group.byDate.get(u.date) ?? { all: [], first }
+    day.all.push(...all)
+    day.last = last
+    group.byDate.set(u.date, day)
+    counts.set(label, group)
+  }
+
+  // Race-pace: reps held before the first miss
+  const racePace = new Map<string, RacePaceGroup['points']>()
+  for (const u of usable) {
+    if (u.log.repsHeld === undefined || !isRacePace(u.eff.description)) continue
+    const repsDone = u.log.reps ?? u.eff.reps
+    racePace.set(u.label, [...(racePace.get(u.label) ?? []), { date: u.date, held: u.log.repsHeld, reps: repsDone }])
+  }
+
   return {
+    counts: [...counts.entries()].map(([label, g]) => ({
+      label,
+      unit: g.unit,
+      points: [...g.byDate.entries()].map(([date, d]) => ({ date, value: round1(mean(d.all)), first: d.first, last: d.last })),
+    })),
+    racePace: [...racePace.entries()].map(([label, points]) => ({ label, points })),
     speedBests: [...speed.entries()].map(([label, byDate]) => ({ label, points: [...byDate.values()] })),
     strokeVsPace: [...strokes.entries()].filter(([, points]) => points.length >= 3).map(([label, points]) => ({ label, points })),
     breastAerobic: [...aerobic.entries()]

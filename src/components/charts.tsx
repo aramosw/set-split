@@ -7,15 +7,16 @@ import { daysBetween, dayShort, formatDayMonth, type IsoDate } from '../lib/date
 const W = 320
 const PAD = { top: 10, right: 12, bottom: 22, left: 44 }
 
-/** Three or four round ticks covering min–max. */
-export function niceTicks(min: number, max: number, count = 3): number[] {
+/** Three or four round ticks covering min–max; `whole` keeps them to whole numbers (counts). */
+export function niceTicks(min: number, max: number, count = 3, whole = false): number[] {
   if (min === max) {
-    const pad = Math.abs(min) * 0.05 || 1
-    return niceTicks(min - pad, max + pad, count)
+    const pad = whole ? 1 : Math.abs(min) * 0.05 || 1
+    return niceTicks(min - pad, max + pad, count, whole)
   }
   const raw = (max - min) / count
   const mag = 10 ** Math.floor(Math.log10(raw))
-  const step = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((s) => s >= raw)!
+  const nice = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((s) => s >= raw)!
+  const step = whole ? Math.max(1, Math.ceil(nice)) : nice
   const ticks: number[] = []
   for (let v = Math.floor(min / step) * step; v <= max + step * 1e-9; v += step) ticks.push(Math.round(v * 1e6) / 1e6)
   if (ticks[ticks.length - 1] < max) ticks.push(ticks[ticks.length - 1] + step)
@@ -54,15 +55,19 @@ interface LineChartProps {
   /** What the chart shows, for screen readers. */
   label: string
   height?: number
+  /** Whole-number ticks (counts). */
+  whole?: boolean
+  /** The y ticks' text, when shorter than `format` (e.g. no unit). */
+  formatTick?: (v: number) => string
 }
 
 /** One series over dates (2 px line, 4 px dots with a surface ring), y ticks on the left. */
-export function LineChart({ points, colour, format, invert, label, height = 150 }: LineChartProps) {
+export function LineChart({ points, colour, format, invert, label, height = 150, whole, formatTick = format }: LineChartProps) {
   const [active, setActive] = useState<number>()
   if (points.length === 0) return null
   const shown = active ?? points.length - 1
   const values = points.map((p) => p.value)
-  const ticks = niceTicks(Math.min(...values), Math.max(...values))
+  const ticks = niceTicks(Math.min(...values), Math.max(...values), 3, whole)
   const [lo, hi] = [ticks[0], ticks[ticks.length - 1]]
   const first = points[0].date
   const span = daysBetween(first, points[points.length - 1].date)
@@ -82,7 +87,7 @@ export function LineChart({ points, colour, format, invert, label, height = 150 
           <g key={t}>
             <line className="chart__grid" x1={PAD.left} x2={W - PAD.right} y1={y(t)} y2={y(t)} />
             <text className="chart__tick" x={PAD.left - 6} y={y(t)} dy="0.32em" textAnchor="end">
-              {format(t)}
+              {formatTick(t)}
             </text>
           </g>
         ))}

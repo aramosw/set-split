@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { TemplateSwimSet } from '../db/types'
-import { blockType, formatSwimSet, orderBlocks, plannedSwimSets, swimLines } from './swimPlan'
+import { blockType, countsKicks, formatSwimSet, isRacePace, orderBlocks, plannedSwimSets, swimLines, swimSetName } from './swimPlan'
 
 const set = (id: string, section: TemplateSwimSet['section'], order: number, extra: Partial<TemplateSwimSet> = {}) =>
   ({ id, templateId: 'tpl-S2', section, order, reps: 1, distanceM: 300, stroke: 'free', description: '', ...extra }) as TemplateSwimSet
@@ -75,5 +75,17 @@ describe('blocks', () => {
   it('decides old or new order from all the template’s blocks, including ones left out this week', () => {
     const list = plannedSwimSets({ templateId: 'tpl-S2', swimOverrides: { wu: { omit: true } } }, sets)
     expect(list.map((s) => s.id)).toEqual(['speed', 'main', 'cd'])
+  })
+})
+
+describe('set names', () => {
+  it('takes the name, keeping fins or no fins, and spots race-pace and kick sets', () => {
+    expect(swimSetName('Max sprint · from a push · film one')).toBe('Max sprint')
+    expect(swimSetName('UDK · no fins · E1 trials (ankles)')).toBe('UDK · no fins')
+    expect(swimSetName('')).toBe('')
+    expect(isRacePace('Race-pace 25s · miss: sit out 1')).toBe(true)
+    expect(isRacePace('Max sprint · race pace')).toBe(false)
+    expect(countsKicks('UDK · fins')).toBe(true)
+    expect(countsKicks('Max sprint')).toBe(false)
   })
 })
