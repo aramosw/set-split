@@ -167,7 +167,7 @@ function TestsCard({ tests }: { tests: TestHistory }) {
                         {c.value ? (
                           <>
                             <b className="num">{formatValue(c.value)}</b>
-                            {c.value.sd !== undefined && <small className="muted">Noise ±{c.value.sd.toFixed(2)} s</small>}
+                            {c.value.sd !== undefined && c.value.source !== 'pace_clock' && <small className="muted">Noise ±{c.value.sd.toFixed(2)} s</small>}
                             {c.value.source === 'pace_clock' && <small className="muted">Pace Clock ±1 s</small>}
                             {c.change !== undefined && <Change row={row} change={c.change} unit={c.value.unit} within={c.withinNoise} />}
                           </>

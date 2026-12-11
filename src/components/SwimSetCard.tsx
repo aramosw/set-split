@@ -196,11 +196,11 @@ function SummaryFields({
   return (
     <div className="swim-summary">
       <label className="field">
-        <span>First</span>
+        <span>First Time</span>
         <TimeInput label={`${label} first rep time`} placeholder="s" value={log?.firstS} onChange={(firstS) => save({ firstS })} />
       </label>
       <label className="field">
-        <span>Last</span>
+        <span>Last Time</span>
         <TimeInput label={`${label} last rep time`} placeholder="s" value={log?.lastS} onChange={(lastS) => save({ lastS })} />
       </label>
       <label className="field">
