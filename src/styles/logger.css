@@ -116,6 +116,34 @@
   font-size: 13px;
 }
 
+/* Race-pace misses: three lives, then None Missed */
+.race-pace__lives {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  align-items: end;
+}
+
+.race-pace__life {
+  display: grid;
+  gap: 4px;
+}
+
+.race-pace__none {
+  grid-column: 1 / -1;
+  justify-self: start;
+}
+
+@media (min-width: 700px) {
+  .race-pace__lives {
+    grid-template-columns: repeat(3, minmax(0, 120px)) auto;
+  }
+
+  .race-pace__none {
+    grid-column: auto;
+    min-height: 44px;
+  }
+}
 
 .swim-summary {
   display: grid;

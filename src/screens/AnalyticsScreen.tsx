@@ -301,14 +301,18 @@ function SwimCard({ swim }: { swim: SwimTrends }) {
       {empty && <p className="muted">Log stroke counts, reps held or times to see them here.</p>}
       {swim.racePace.map((g) => (
         <div key={g.label} className="analytics__series">
-          <h3 className="analytics__series-title">Race-Pace Reps Held · {g.label}</h3>
+          <h3 className="analytics__series-title">Race-Pace Reps Made · {g.label}</h3>
           <LineChart
-            label={`Race-pace ${g.label} reps held before the first miss`}
+            label={`Race-pace ${g.label} reps made on target`}
             colour="var(--chart-swim)"
-            format={(v) => `${v} held`}
+            format={(v) => `${v} made`}
             formatTick={String}
             whole
-            points={g.points.map((p) => ({ date: p.date, value: p.held, detail: `of ${p.reps}` }))}
+            points={g.points.map((p) => ({
+              date: p.date,
+              value: p.made,
+              detail: `of ${p.reps} · ${p.misses.length ? `misses ${p.misses.join(', ')}` : 'no misses'}`,
+            }))}
           />
         </div>
       ))}

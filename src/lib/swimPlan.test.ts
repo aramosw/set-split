@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { TemplateSwimSet } from '../db/types'
-import { blockType, countsKicks, formatSwimSet, isRacePace, orderBlocks, plannedSwimSets, swimLines, swimSetName } from './swimPlan'
+import { blockType, countsKicks, formatSwimSet, isRacePace, orderBlocks, plannedSwimSets, racePaceResult, swimLines, swimSetName } from './swimPlan'
 
 const set = (id: string, section: TemplateSwimSet['section'], order: number, extra: Partial<TemplateSwimSet> = {}) =>
   ({ id, templateId: 'tpl-S2', section, order, reps: 1, distanceM: 300, stroke: 'free', description: '', ...extra }) as TemplateSwimSet
@@ -87,5 +87,17 @@ describe('set names', () => {
     expect(isRacePace('Max sprint · race pace')).toBe(false)
     expect(countsKicks('UDK · fins')).toBe(true)
     expect(countsKicks('Max sprint')).toBe(false)
+  })
+})
+
+describe('racePaceResult', () => {
+  it('sits out the rep after a miss and stops on the third', () => {
+    expect(racePaceResult(20, [14, 16, 18])).toEqual({ made: 13, swum: 16, stoppedAt: 18 })
+    expect(racePaceResult(20, [18, 14, 16])).toEqual({ made: 13, swum: 16, stoppedAt: 18 })
+    expect(racePaceResult(20, [])).toEqual({ made: 20, swum: 20, stoppedAt: undefined })
+    expect(racePaceResult(20, [14])).toEqual({ made: 18, swum: 19, stoppedAt: undefined })
+    expect(racePaceResult(20, [20])).toEqual({ made: 19, swum: 20, stoppedAt: undefined })
+    expect(racePaceResult(16, [12, 14])).toEqual({ made: 12, swum: 14, stoppedAt: undefined })
+    expect(racePaceResult(20, [3, 5, 7, 9, 25])).toEqual({ made: 2, swum: 5, stoppedAt: 7 })
   })
 })

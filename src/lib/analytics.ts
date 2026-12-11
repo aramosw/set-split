@@ -20,7 +20,7 @@ import { addDays, type IsoDate } from './dates'
 import type { FatigueEngine, FatigueLevel } from './fatigue'
 import { testLoad, type LoadEntry } from './load'
 import { isComplete } from '../db/readiness'
-import { countsKicks, effectiveSwimSet, isRacePace, swimSetName } from './swimPlan'
+import { countsKicks, effectiveSwimSet, isRacePace, racePaceResult, swimSetName } from './swimPlan'
 import { TIME_PRECISION_S } from './swimTime'
 import type { TestDef } from './testBattery'
 import type { MetricDef } from './metricCatalogue'
@@ -278,7 +278,7 @@ export interface CountGroup {
 export interface RacePaceGroup {
   /** "25 m free" */
   label: string
-  points: Array<{ date: IsoDate; held: number; reps: number }>
+  points: Array<{ date: IsoDate; made: number; reps: number; misses: number[] }>
 }
 
 export interface SwimTrends {
@@ -290,7 +290,7 @@ export interface SwimTrends {
   breastAerobic: Array<{ date: IsoDate; pace100S: number; strokeCount?: number; paceClock: boolean }>
   /** Stroke or kick counts per set name, distance and stroke: they need no clock. */
   counts: CountGroup[]
-  /** Race-pace sets: reps held on target before the first miss, per session. */
+  /** Race-pace sets: reps made on target (three lives), with the reps missed, per session. */
   racePace: RacePaceGroup[]
 }
 
@@ -404,12 +404,14 @@ export function swimTrends(
     counts.set(label, group)
   }
 
-  // Race-pace: reps held before the first miss
+  // Race-pace: reps made on target, from the reps missed
   const racePace = new Map<string, RacePaceGroup['points']>()
   for (const u of usable) {
-    if (u.log.repsHeld === undefined || !isRacePace(u.eff.description)) continue
-    const repsDone = u.log.reps ?? u.eff.reps
-    racePace.set(u.label, [...(racePace.get(u.label) ?? []), { date: u.date, held: u.log.repsHeld, reps: repsDone }])
+    const misses = u.log.repMisses
+    if (misses === undefined || !isRacePace(u.eff.description)) continue
+    const setReps = u.log.reps ?? u.eff.reps
+    const point = { date: u.date, made: racePaceResult(setReps, misses).made, reps: setReps, misses: [...misses].sort((a, b) => a - b) }
+    racePace.set(u.label, [...(racePace.get(u.label) ?? []), point])
   }
 
   return {

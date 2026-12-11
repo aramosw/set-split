@@ -45,7 +45,7 @@ export const COLUMNS: { [K in SyncedTable]: Partial<Record<keyof SyncedRows[K], 
   swimSetLogs: {
     sessionId: t, templateSwimSetId: t, order: n, section: t, description: t, detailLevel: t, status: t, reps: n,
     distanceM: n, setRpe: n, note: t, firstS: n, lastS: n, minS: n, maxS: n, scFirst: n, scLast: n, source: t,
-    precisionS: n, repsHeld: n,
+    precisionS: n, repMisses: 'json',
   },
   swimReps: {
     sessionId: t, swimSetLogId: t, repNo: n, timeS: n, strokeCount: n, condition: t, source: t, precisionS: n,

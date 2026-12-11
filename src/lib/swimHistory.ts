@@ -2,6 +2,7 @@
 import type { Session, SwimRep, SwimSetLog } from '../db/types'
 import type { IsoDate } from './dates'
 import { formatSwimTime } from './swimTime'
+import { racePaceResult } from './swimPlan'
 
 export interface PastSwimSet {
   session: Session
@@ -51,7 +52,10 @@ export function summariseSwimSet(log: SwimSetLog, reps: SwimRep[] = []): string 
     const sc = sorted.filter((r) => r.strokeCount !== undefined).map((r) => r.strokeCount)
     if (sc.length) parts.push(`SC ${sc.join('/')}`)
   }
-  if (log.repsHeld !== undefined) parts.push(`held ${log.repsHeld}${log.reps ? ` of ${log.reps}` : ''}`)
+  if (log.repMisses !== undefined) {
+    const misses = log.repMisses.length ? `misses ${[...log.repMisses].sort((a, b) => a - b).join('/')}` : 'no misses'
+    parts.push(log.reps ? `${racePaceResult(log.reps, log.repMisses).made} of ${log.reps} made · ${misses}` : misses)
+  }
   if (log.setRpe !== undefined) parts.push(`RPE ${log.setRpe}`)
   return parts.join(' · ') || 'no times'
 }

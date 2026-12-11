@@ -38,6 +38,11 @@ describe('summariseSwimSet', () => {
     )
   })
 
+  it('summarises race-pace misses as reps made', () => {
+    expect(summariseSwimSet(log('l', 's', { reps: 20, repMisses: [16, 14, 18], setRpe: 9 }))).toBe('13 of 20 made · misses 14/16/18 · RPE 9')
+    expect(summariseSwimSet(log('l', 's', { reps: 20, repMisses: [] }))).toBe('20 of 20 made · no misses')
+  })
+
   it('summarises per-rep entry', () => {
     expect(summariseSwimSet(log('l', 's', { detailLevel: 'per_rep' }), [rep('l', 2, 8.6, 4), rep('l', 1, 8.4, 4)])).toBe(
       '8.4, 8.6 · SC 4/4',

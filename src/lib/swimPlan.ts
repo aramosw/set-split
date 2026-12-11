@@ -128,6 +128,31 @@ export function isRacePace(description: string): boolean {
   return /^race[- ]?pace/i.test(description.trim())
 }
 
+/** Race-pace lives: a miss sits out the next rep; the third miss ends the set. */
+export const RACE_PACE_LIVES = 3
+
+export interface RacePaceResult {
+  /** Reps on target. */
+  made: number
+  /** Reps swum (made + missed); sat-out reps don't count. */
+  swum: number
+  /** The rep the third miss ended the set on. */
+  stoppedAt?: number
+}
+
+/**
+ * A race-pace set of `reps` from the reps missed: 14, 16, 18 of 20 → reps 15 and 17 sat out, the
+ * set stops at 18, so 16 swum and 13 made. Misses past the last life or the set are ignored.
+ */
+export function racePaceResult(reps: number, misses: number[]): RacePaceResult {
+  const sorted = [...new Set(misses)].filter((m) => m >= 1 && m <= reps).sort((a, b) => a - b).slice(0, RACE_PACE_LIVES)
+  const stoppedAt = sorted.length === RACE_PACE_LIVES ? sorted[RACE_PACE_LIVES - 1] : undefined
+  const end = stoppedAt ?? reps
+  const satOut = sorted.slice(0, RACE_PACE_LIVES - 1).filter((m) => m + 1 <= end).length
+  const swum = end - satOut
+  return { made: swum - sorted.length, swum, stoppedAt }
+}
+
 /** Kick sets and UDK count kicks; everything else counts strokes. */
 export function countsKicks(name: string): boolean {
   return /\b(udk|kick)/i.test(name)

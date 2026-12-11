@@ -171,7 +171,7 @@ describe('swimTrends', () => {
     ])
   })
 
-  it('charts stroke and kick counts per set name, with this week’s name, and race-pace reps held', () => {
+  it('charts stroke and kick counts per set name, with this week’s name, and race-pace reps made', () => {
     const udkFins: TemplateSwimSet = { ...tplSpeed, id: 'tss-fins', section: 'technique', description: 'UDK · fins · wave starts at the chest' }
     const udkBare: TemplateSwimSet = { ...tplSpeed, id: 'tss-bare', section: 'technique', reps: 5, description: 'UDK · no fins · E1 trials' }
     const max: TemplateSwimSet = { ...tplSpeed, id: 'tss-max', distanceM: 25, stroke: 'breast', description: 'Max sprint · long stroke' }
@@ -183,7 +183,7 @@ describe('swimTrends', () => {
     const bare = log(b, udkBare, { detailLevel: 'summary', scFirst: 10, scLast: 11 })
     const maxA = log(a, max)
     const maxB = log(b, max)
-    const raceA = log(a, race, { detailLevel: 'summary', reps: 16, repsHeld: 13 })
+    const raceA = log(a, race, { detailLevel: 'summary', reps: 16, repMisses: [14, 12] })
     const reps = [
       { ...rep(maxA, 1, 0, 9), timeS: undefined },
       { ...rep(maxA, 2, 0, 10), timeS: undefined },
@@ -197,7 +197,7 @@ describe('swimTrends', () => {
       { label: 'UDK · no fins · 15 m free', unit: 'kicks', points: [{ date: '2026-12-11', value: 10.5, first: 10, last: 11 }] },
       { label: 'Max sprint · 25 m breast', unit: 'strokes', points: [{ date: '2026-12-11', value: 9, first: 9, last: 9 }] },
     ])
-    expect(t.racePace).toEqual([{ label: '25 m free', points: [{ date: '2026-12-09', held: 13, reps: 16 }] }])
+    expect(t.racePace).toEqual([{ label: '25 m free', points: [{ date: '2026-12-09', made: 12, reps: 16, misses: [12, 14] }] }])
     expect(t.speedBests).toEqual([])
   })
 

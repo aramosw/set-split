@@ -99,7 +99,7 @@ function swimSets(rows: CoachRows, session: Session) {
       reps: log.reps,
       distance_m: log.distanceM,
       set_rpe: log.setRpe,
-      reps_held: log.repsHeld,
+      race_pace_misses: log.repMisses,
       note: log.note,
       summary:
         log.detailLevel === 'summary'

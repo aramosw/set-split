@@ -6,7 +6,7 @@ import type { SwimDetailLevel, SwimRep, SwimSetLog } from '../db/types'
 import type { SwimSetRow } from '../hooks/useSwimLog'
 import { formatDayMonth } from '../lib/dates'
 import { summariseSwimSet } from '../lib/swimHistory'
-import { blockLabel, formatSwimSet, formatVolume, isRacePace, isTimedBlock } from '../lib/swimPlan'
+import { blockLabel, formatSwimSet, formatVolume, isRacePace, isTimedBlock, racePaceResult } from '../lib/swimPlan'
 import { DEFAULT_TIME_SOURCE, formatSwimTime } from '../lib/swimTime'
 import { Icon } from './Icon'
 import { NumberInput, RpeKeys, SourcePicker, TextInput, TimeInput } from './inputs'
@@ -109,18 +109,14 @@ export function SwimSetCard({ sessionKey, row, number }: { sessionKey: SessionKe
           </div>
 
           {set && isRacePace(set.description) && (
-            <label className="field swim-card__held">
-              <span>Reps Held</span>
-              <NumberInput
-                label={`${label} reps held before the first miss`}
-                placeholder={`of ${set.reps}`}
-                value={log?.repsHeld}
-                onChange={(repsHeld) =>
-                  save(repsHeld !== undefined && !done ? { repsHeld, status: 'done', detailLevel: mode ?? 'summary' } : { repsHeld })
-                }
-              />
-              <small className="muted">Before the first miss. Held them all: {set.reps}</small>
-            </label>
+            <MissFields
+              label={label}
+              reps={set.reps}
+              misses={log?.repMisses}
+              save={(repMisses) =>
+                save(repMisses !== undefined && !done ? { repMisses, status: 'done', detailLevel: mode ?? 'summary' } : { repMisses })
+              }
+            />
           )}
           {mode === 'summary' && <SummaryFields label={label} log={log} save={save} />}
           {mode === 'per_rep' && (
@@ -181,6 +177,54 @@ export function SwimSetCard({ sessionKey, row, number }: { sessionKey: SessionKe
       </div>
       {noteOpen && <TextInput multiline label={`${label} note`} placeholder="Note" value={log?.note} onChange={(note) => save({ note })} />}
     </li>
+  )
+}
+
+const LIFE = ['1st Miss', '2nd Miss', '3rd Miss']
+
+/** Race-pace sets: the rep each life went on (three lives), or none missed; reps made follows. */
+function MissFields({
+  label,
+  reps,
+  misses,
+  save,
+}: {
+  label: string
+  reps: number
+  misses?: number[]
+  save: (misses: number[] | undefined) => void
+}) {
+  const none = misses !== undefined && misses.length === 0
+  const result = misses !== undefined ? racePaceResult(reps, misses) : undefined
+  const setLife = (i: number, rep: number | undefined) => {
+    const next = LIFE.map((_, j) => (j === i ? rep : misses?.[j])).filter((m): m is number => m !== undefined && m > 0)
+    save(next.length ? next : undefined)
+  }
+  return (
+    <div className="field race-pace">
+      <span>Misses</span>
+      <div className="race-pace__lives">
+        {LIFE.map((name, i) => (
+          <label key={name} className="race-pace__life">
+            <small className="muted">{name}</small>
+            <NumberInput label={`${label} ${name.toLowerCase()}, rep number`} placeholder="Rep" value={misses?.[i]} onChange={(rep) => setLife(i, rep)} />
+          </label>
+        ))}
+        <button
+          type="button"
+          className={`small-button race-pace__none${none ? ' small-button--on' : ''}`}
+          aria-pressed={none}
+          onClick={() => save(none ? undefined : [])}
+        >
+          None Missed
+        </button>
+      </div>
+      <small className="muted">
+        {result
+          ? `${result.made} of ${reps} made${result.stoppedAt ? ` · stopped at ${result.stoppedAt}` : ''}`
+          : 'The rep each miss was on. A miss sits out the next rep; the 3rd ends the set'}
+      </small>
+    </div>
   )
 }
 
