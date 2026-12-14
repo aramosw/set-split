@@ -26,15 +26,17 @@ interface Props {
   state?: 'done' | 'now' | 'next'
   /** Same set last time, shown as placeholders. */
   previous?: SetLog
+  /** Jumps: offer frames + fps as well as cm (vertical jumps only, see measuredByFlightTime). */
+  flightTime?: boolean
   onChange: (changes: Partial<SetLog>) => void
 }
 
 /** One set: weight / reps / RIR (or cm, or seconds), plus an optional note for next time. */
-export function SetRow({ unit, setNo, set, state = 'next', previous, onChange }: Props) {
+export function SetRow({ unit, setNo, set, state = 'next', previous, flightTime = true, onChange }: Props) {
   const [noteOpen, setNoteOpen] = useState(!!set?.note)
-  const [frameMode, setFrameMode] = useState(set?.frames !== undefined)
+  const [frameMode, setFrameMode] = useState(flightTime && set?.frames !== undefined)
   const fps = set?.fps ?? defaultFps()
-  const fields = unit === 'cm' && frameMode ? 4 : FIELDS[unit]
+  const fields = unit === 'cm' ? (frameMode ? 4 : flightTime ? 2 : 1) : FIELDS[unit]
   const ph = (v?: number) => (v === undefined ? undefined : String(v))
 
   return (
@@ -98,7 +100,7 @@ export function SetRow({ unit, setNo, set, state = 'next', previous, onChange }:
             </output>
           </>
         )}
-        {unit === 'cm' && (
+        {unit === 'cm' && flightTime && (
           <button
             className="small-button"
             aria-label={frameMode ? 'Enter centimetres' : 'Enter frames and fps'}

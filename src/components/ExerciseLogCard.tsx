@@ -2,6 +2,7 @@ import { useState, type CSSProperties } from 'react'
 import { addExercise, saveSet, setSkipped, substitute, type SessionKey } from '../db/logging'
 import type { Exercise, SetLog } from '../db/types'
 import { formatDayMonth } from '../lib/dates'
+import { measuredByFlightTime } from '../lib/jump'
 import { carryForwardNotes, hasValues, summariseSets } from '../lib/history'
 import { formatRest, formatTarget } from '../lib/prescription'
 import type { LoggerRow } from '../hooks/useGymLog'
@@ -221,6 +222,7 @@ export function ExerciseLogCard({ sessionKey, row, exercises, number, folded, do
                 set={setAt(n)}
                 state={hasValuesOrNote(setAt(n)) ? 'done' : n === nextEmpty ? 'now' : 'next'}
                 previous={last?.sets.find((s) => s.setNo === n)}
+                flightTime={measuredByFlightTime(name)}
                 onChange={(changes) => save(n, changes)}
               />
             ))}

@@ -28,3 +28,11 @@ export function defaultFps(): number {
 export function rememberFps(fps: number): void {
   localStorage.setItem(FPS_KEY, String(fps))
 }
+
+/**
+ * Flight time gives a vertical jump's height, not a horizontal one's distance, so broad jumps,
+ * bounds and hops are entered in cm only.
+ */
+export function measuredByFlightTime(exerciseName: string): boolean {
+  return !/\b(broad|long jump|bounds?|hops?|triple)\b/i.test(exerciseName)
+}

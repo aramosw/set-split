@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { jumpHeightCm, jumpPrecisionCm } from './jump'
+import { jumpHeightCm, jumpPrecisionCm, measuredByFlightTime } from './jump'
 
 describe('jumpHeightCm', () => {
   it('120 frames at 240 fps → 30.7 cm (GYM-6)', () => {
@@ -19,5 +19,15 @@ describe('jumpPrecisionCm', () => {
   it('is the change from one frame of counting error', () => {
     expect(jumpPrecisionCm(120, 240)).toBe(0.5)
     expect(jumpPrecisionCm(60, 120)).toBe(1)
+  })
+})
+
+describe('measuredByFlightTime', () => {
+  it('lets vertical jumps use frames, not broad jumps or bounds', () => {
+    expect(measuredByFlightTime('CMJ')).toBe(true)
+    expect(measuredByFlightTime('Squat Jump')).toBe(true)
+    expect(measuredByFlightTime('Broad Jump')).toBe(false)
+    expect(measuredByFlightTime('Standing long jump')).toBe(false)
+    expect(measuredByFlightTime('Single-leg hops')).toBe(false)
   })
 })
