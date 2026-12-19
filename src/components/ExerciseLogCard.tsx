@@ -53,6 +53,8 @@ export function ExerciseLogCard({ sessionKey, row, exercises, number, folded, do
     if (!nextEmpty) return
     const lastTime = last?.sets.find((s) => s.setNo === nextEmpty) ?? last?.sets.at(-1)
     const before = setAt(nextEmpty - 1)
+    // A jump done without a measurement (no camera or mat): the jumps, no height or distance.
+    if (unit === 'cm') return save(nextEmpty, { reps: target?.repMax ?? 1 })
     const changes: Partial<SetLog> = { rir: target?.targetRir }
     if (unit === 's') changes.value = target?.repMax
     else {
@@ -228,7 +230,7 @@ export function ExerciseLogCard({ sessionKey, row, exercises, number, folded, do
             ))}
           </div>
           <div className="log-card__actions">
-            {unit !== 'cm' && target && (
+            {target && (
               <button className="button" disabled={!nextEmpty} onClick={asPlanned}>
                 As Planned
               </button>

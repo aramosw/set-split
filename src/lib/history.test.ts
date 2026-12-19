@@ -62,6 +62,7 @@ describe('summariseSets', () => {
     expect(summariseSets([set('a', 1), set('a', 2, { reps: 7 })], 'kg')).toBe('59×8 · 59×7 kg')
     expect(summariseSets([set('a', 1, { weight: undefined, reps: 10 }), set('a', 2, { weight: 5 })], 'bw')).toBe('BW×10 · +5×8')
     expect(summariseSets([set('a', 1, { weight: undefined, reps: undefined, value: 30.7 })], 'cm')).toBe('30.7 cm')
+    expect(summariseSets([set('a', 1, { weight: undefined, reps: 5 }), set('a', 2, { weight: undefined, reps: 1 })], 'cm')).toBe('5 reps · 1 rep')
     expect(summariseSets([], 'kg')).toBe('No sets')
   })
 })

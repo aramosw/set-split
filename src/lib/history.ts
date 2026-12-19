@@ -53,7 +53,9 @@ export function carryForwardNotes(last?: PastPerformance): string[] {
 function formatSet(set: SetLog, unit: ExerciseUnit): string {
   switch (unit) {
     case 'cm':
-      return set.value !== undefined ? `${set.value} cm` : '–'
+      // Done as planned without a measurement: the jumps only.
+      if (set.value === undefined) return set.reps !== undefined ? `${set.reps} rep${set.reps === 1 ? '' : 's'}` : '–'
+      return `${set.value} cm`
     case 's':
       return `${set.value ?? set.reps ?? '–'} s`
     case 'bw':

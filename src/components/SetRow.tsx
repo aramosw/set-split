@@ -72,7 +72,7 @@ export function SetRow({ unit, setNo, set, state = 'next', previous, flightTime 
           <NumberInput
             decimal
             label={`Set ${setNo} cm`}
-            placeholder={ph(previous?.value) ?? 'cm'}
+            placeholder={set?.value === undefined && set?.reps !== undefined ? `${set.reps} done` : (ph(previous?.value) ?? 'cm')}
             value={set?.value}
             onChange={(value) => onChange({ value, source: 'manual', frames: undefined, fps: undefined, precision: 1 })}
           />
