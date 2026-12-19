@@ -1,5 +1,6 @@
-// TEST-6 on the Plan tab: the derived test metrics the user chose, each with the swims it needs and
-// where they are. A missing swim can be added to a test session from here.
+// TEST-6 on the Plan tab: the derived test metrics the user chose, each with the tests it needs and
+// where they are. A missing swim can be added to a test session from here; lift metrics are chosen
+// from the lift tests already in a test session.
 import { useState } from 'react'
 import { setTestMetrics, useTestMetricDefs } from '../db/settings'
 import { addSwimTest, sortTemplates } from '../db/templates'
@@ -7,12 +8,17 @@ import type { SessionTemplate, TemplateTest } from '../db/types'
 import {
   METRIC_KINDS,
   METRIC_STROKES,
+  isLiftMetric,
+  isSwimNeed,
+  liftChoices,
   metricCoverage,
   metricId,
   metricLabel,
+  sameLift,
   strokeName,
+  type MetricDef,
   type MetricKind,
-  type MetricNeed,
+  type SwimNeed,
 } from '../lib/metricCatalogue'
 import { Icon } from './Icon'
 
@@ -25,11 +31,20 @@ export function MetricsSection({ templates, tests }: Props) {
   const defs = useTestMetricDefs()
   const [kind, setKind] = useState<MetricKind>('aerobicIndex')
   const [stroke, setStroke] = useState<string>('free')
+  const [liftPick, setLift] = useState<string>()
   if (!defs) return null
 
   const sessions = sortTemplates(templates).filter((t) => t.kind === 'test' && !t.archived)
   const coverage = metricCoverage(defs, templates, tests)
-  const taken = defs.some((d) => d.kind === kind && d.stroke === stroke)
+  const forLift = isLiftMetric(kind)
+  const lifts = forLift ? liftChoices(kind, templates, tests) : []
+  const lift = lifts.find((l) => liftPick !== undefined && sameLift(l, liftPick)) ?? lifts[0]
+  const next: MetricDef | undefined = forLift
+    ? lift !== undefined
+      ? { id: metricId(kind, lift), kind, stroke: '', lift }
+      : undefined
+    : { id: metricId(kind, stroke), kind, stroke }
+  const taken = !!next && defs.some((d) => d.id === next.id)
 
   return (
     <section className="plan__section" aria-labelledby="metrics-heading">
@@ -37,8 +52,8 @@ export function MetricsSection({ templates, tests }: Props) {
         Test Metrics
       </h2>
       <p className="plan__empty muted">
-        Each metric is worked out from the swims it needs, in any test session of the same test week. Adding a swim
-        changes that test session in every week.
+        Each metric is worked out from the tests it needs, in any test session of the same test week: swims for the
+        swim metrics, a lift test for e1RM and max reps. Adding a swim changes that test session in every week.
       </p>
       {coverage.length === 0 ? (
         <p className="plan__empty muted">No metrics chosen. Add one below.</p>
@@ -62,13 +77,15 @@ export function MetricsSection({ templates, tests }: Props) {
                     <span className="metric-row__need">{need.label}</span>
                     {found.length > 0 ? (
                       <span className="muted">{found.map((s) => s.name).join(', ')}</span>
-                    ) : (
+                    ) : isSwimNeed(need) ? (
                       <AddSwim
                         need={need}
                         sessions={sessions}
                         // Next to the metric's other swims, if one is already somewhere.
                         preferred={needs.find((n) => n.sessions.length > 0)?.sessions[0]?.id}
                       />
+                    ) : (
+                      <span className="chip chip--warn">Missing · add the lift to a test session</span>
                     )}
                   </li>
                 ))}
@@ -85,29 +102,49 @@ export function MetricsSection({ templates, tests }: Props) {
             </option>
           ))}
         </select>
-        <select className="input" aria-label="Stroke" value={stroke} onChange={(e) => setStroke(e.target.value)}>
-          {METRIC_STROKES.map((s) => (
-            <option key={s} value={s}>
-              {strokeName(s)}
-            </option>
-          ))}
-        </select>
-        <button
-          className="small-button"
-          disabled={taken}
-          onClick={() => void setTestMetrics([...defs, { id: metricId(kind, stroke), kind, stroke }])}
-        >
+        {forLift ? (
+          <select
+            className="input"
+            aria-label="Lift"
+            value={lift ?? ''}
+            disabled={lifts.length === 0}
+            onChange={(e) => setLift(e.target.value)}
+          >
+            {lifts.length === 0 && <option value="">No lift tests</option>}
+            {lifts.map((l) => (
+              <option key={l} value={l}>
+                {l}
+              </option>
+            ))}
+          </select>
+        ) : (
+          <select className="input" aria-label="Stroke" value={stroke} onChange={(e) => setStroke(e.target.value)}>
+            {METRIC_STROKES.map((s) => (
+              <option key={s} value={s}>
+                {strokeName(s)}
+              </option>
+            ))}
+          </select>
+        )}
+        <button className="small-button" disabled={!next || taken} onClick={() => next && void setTestMetrics([...defs, next])}>
           <Icon name="plus" size={14} />
           Add Metric
         </button>
       </div>
-      {taken && <p className="plan__empty muted">{metricLabel({ kind, stroke })} is already on the list.</p>}
+      {taken && next && <p className="plan__empty muted">{metricLabel(next)} is already on the list.</p>}
+      {forLift && lifts.length === 0 && (
+        <p className="plan__empty muted">
+          {kind === 'e1rm'
+            ? 'Add a loaded lift test (not bodyweight) to a test session to work out its e1RM.'
+            : 'Add a lift test to a test session to follow its max reps.'}
+        </p>
+      )}
     </section>
   )
 }
 
 /** "missing", with a test session to add the swim to. */
-function AddSwim({ need, sessions, preferred }: { need: MetricNeed; sessions: SessionTemplate[]; preferred?: string }) {
+function AddSwim({ need, sessions, preferred }: { need: SwimNeed; sessions: SessionTemplate[]; preferred?: string }) {
   const [target, setTarget] = useState(preferred ?? sessions[0]?.id ?? '')
   if (sessions.length === 0) return <span className="chip chip--warn">Missing · add a test session first</span>
   return (

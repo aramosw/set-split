@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { SessionTemplate, TemplateTest } from '../db/types'
-import { DEFAULT_METRICS, metricCoverage, metricLabel, metricNeeds } from './metricCatalogue'
+import { DEFAULT_METRICS, liftChoices, meetsNeed, metricCoverage, metricId, metricLabel, metricNeeds } from './metricCatalogue'
 
 const swim = (id: string, templateId: string, distanceM: number, stroke: string): TemplateTest => ({
   id, templateId, order: 0, key: id, label: `${distanceM} ${stroke}`, kind: 'swim', attempts: 1, distanceM, stroke,
@@ -40,5 +40,32 @@ describe('metric catalogue', () => {
     expect(aerobic.needs.map((n) => n.sessions.map((s) => s.id))).toEqual([['T3'], ['T1']])
     expect(cssFree.covered).toBe(false)
     expect(cssFree.needs.map((n) => n.sessions.map((s) => s.id))).toEqual([[], ['T3']])
+  })
+})
+
+describe('lift metrics', () => {
+  const lift = (id: string, templateId: string, label: string, bodyweight = false): TemplateTest => ({
+    id, templateId, order: 0, key: id, label, kind: 'lift', attempts: 1, bodyweight,
+  })
+  const templates: SessionTemplate[] = [
+    { id: 'T4', code: 'T4', name: 'T4 · Gym Tests', kind: 'test' },
+    { id: 'T9', code: 'T9', name: 'Old', kind: 'test', archived: true },
+  ]
+  const tests = [lift('sq', 'T4', 'Back Squat'), lift('pu', 'T4', 'Pull-Up', true), lift('dl', 'T9', 'Deadlift')]
+
+  it('names and ids them by the lift, and needs the lift test of that name', () => {
+    expect(metricLabel({ kind: 'e1rm', stroke: '', lift: 'Back Squat' })).toBe('Back Squat e1RM')
+    expect(metricLabel({ kind: 'maxReps', stroke: '', lift: 'Pull-Up' })).toBe('Pull-Up Max Reps')
+    expect(metricId('e1rm', 'Back Squat')).toBe('e1rm-back-squat')
+    const [n] = metricNeeds({ kind: 'maxReps', stroke: '', lift: 'pull-up' })
+    expect(meetsNeed(tests[1], n)).toBe(true)
+    expect(meetsNeed(tests[0], n)).toBe(false)
+  })
+
+  it('offers loaded lifts for e1RM and any lift for max reps, from live test sessions', () => {
+    expect(liftChoices('e1rm', templates, tests)).toEqual(['Back Squat'])
+    expect(liftChoices('maxReps', templates, tests)).toEqual(['Back Squat', 'Pull-Up'])
+    const cov = metricCoverage([{ id: 'x', kind: 'e1rm', stroke: '', lift: 'Deadlift' }], templates, tests)
+    expect(cov[0].covered).toBe(false)
   })
 })

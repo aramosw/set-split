@@ -24,15 +24,13 @@ import { countsKicks, effectiveSwimSet, isRacePace, racePaceResult, swimSetName 
 import { TIME_PRECISION_S } from './swimTime'
 import type { TestDef } from './testBattery'
 import type { MetricDef } from './metricCatalogue'
+import { e1rm } from './strength'
 import { sampleSd, weekMetrics, type WeekMetrics } from './testMetrics'
 
 const round1 = (n: number) => Math.round(n * 10) / 10
 const mean = (values: number[]) => values.reduce((a, b) => a + b, 0) / values.length
 
-/** e1RM (Epley, SPEC §8): load × (1 + effective reps / 30), effective reps = reps + RIR. */
-export function e1rm(load: number, reps: number, rir = 0): number {
-  return round1(load * (1 + (reps + rir) / 30))
-}
+export { e1rm } from './strength'
 
 // ---------------------------------------------------------------------------------------------
 // Tests (ANA-1, TEST-3, TEST-4)

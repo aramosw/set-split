@@ -2,6 +2,7 @@
 // into it, because then its last digits are noise.
 import type { TestResult, ValueSource } from '../db/types'
 import { DEFAULT_METRICS, meetsNeed, metricNeeds, type MetricDef } from './metricCatalogue'
+import { e1rm } from './strength'
 import { formatSwimTime } from './swimTime'
 import type { TestDef } from './testBattery'
 
@@ -114,6 +115,37 @@ export interface DerivedMetric {
   /** Set when every input has a time (and, for CSS, the longer swim is slower than the shorter). */
   css?: Css
   aerobic?: AerobicIndex
+  /** Lift metrics: set when the lift has a result with reps (and, for e1RM, a load). */
+  lift?: LiftMetric
+}
+
+/** A lift metric's value from the best attempt: e1RM (kg) or max reps (reps + RIR). */
+export interface LiftMetric {
+  value: number
+  weight?: number
+  reps: number
+  rir?: number
+  bodyweight: boolean
+}
+
+/**
+ * The lift metric from a lift test's attempts, the best one counting. e1RM = load × (1 + (reps +
+ * RIR) / 30); max reps = reps + RIR, the reps there were to failure. A bodyweight lift has no e1RM.
+ */
+export function liftMetric(kind: 'e1rm' | 'maxReps', test: TestWithResults | undefined): LiftMetric | undefined {
+  if (!test) return undefined
+  const bodyweight = !!test.def.bodyweight
+  if (kind === 'e1rm' && bodyweight) return undefined
+  const values = test.results
+    .filter((r) => r.testKey === test.def.key && r.reps !== undefined && r.reps > 0 && (kind === 'maxReps' || (r.weight ?? 0) > 0))
+    .map((r) => ({
+      value: kind === 'e1rm' ? e1rm(r.weight!, r.reps!, r.rir) : r.reps! + (r.rir ?? 0),
+      weight: r.weight,
+      reps: r.reps!,
+      rir: r.rir,
+      bodyweight,
+    }))
+  return values.length ? values.reduce((a, b) => (b.value > a.value ? b : a)) : undefined
 }
 
 export interface WeekMetrics {
@@ -149,6 +181,13 @@ export function derivedSummary(d: DerivedMetric): DerivedSummary | undefined {
     const index = d.aerobic.index.toFixed(3)
     return { value: index, detail: `200 at ${s2(d.aerobic.per50S)} /50`, short: index, lowerIsBetter: true, paceClock: d.aerobic.paceClock }
   }
+  if (d.lift) {
+    const { value, weight, reps, rir, bodyweight } = d.lift
+    const load = bodyweight ? (weight ? `+${weight} kg` : 'BW') : `${weight} kg`
+    const detail = `${load} × ${reps}${rir !== undefined ? ` @ RIR ${rir}` : ''}`
+    const shown = d.def.kind === 'e1rm' ? `${value} kg` : `${value} reps`
+    return { value: shown, detail, short: shown, paceClock: false }
+  }
   return undefined
 }
 
@@ -172,6 +211,12 @@ function input(tests: TestWithResults[], match: (t: TestWithResults) => boolean)
  */
 export function weekMetrics(tests: TestWithResults[], defs: MetricDef[] = DEFAULT_METRICS): WeekMetrics {
   const derived = defs.flatMap((def): DerivedMetric[] => {
+    if (def.kind === 'e1rm' || def.kind === 'maxReps') {
+      const kind = def.kind
+      const all = tests.filter((t) => metricNeeds(def).some((n) => meetsNeed(t.def, n)))
+      const test = all.find((t) => liftMetric(kind, t)) ?? all[0]
+      return test ? [{ def, inputs: [{ test }], lift: liftMetric(kind, test) }] : []
+    }
     const inputs = metricNeeds(def).map((n) => input(tests, (t) => meetsNeed(t.def, n)))
     if (inputs.some((i) => !i.test)) return []
     const [a, b] = inputs.map((i) => i.value)

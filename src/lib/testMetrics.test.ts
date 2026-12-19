@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { batteryLine, testsLine } from './testBattery'
 import type { TemplateTest, TestResult } from '../db/types'
 import { starterTestRows } from './starterPlan'
-import { aerobicIndex, css, derivedSummary, lapTimes, repStats, weekMetrics, type TestWithResults } from './testMetrics'
+import { aerobicIndex, css, derivedSummary, lapTimes, liftMetric, repStats, weekMetrics, type TestWithResults } from './testMetrics'
 
 describe('css', () => {
   it('is 200 / (T400 − T200) with pace per 100 m', () => {
@@ -150,5 +150,38 @@ describe('weekMetrics', () => {
     const m = weekMetrics(week([r('f200', 150), r('f100', 68)], mine), chosen)
     expect(m.derived[0].css?.pace100S).toBe(82)
     expect(derivedSummary(m.derived[0])).toMatchObject({ value: '1.220 m/s', short: '1:22 /100' })
+  })
+})
+
+describe('lift metrics', () => {
+  const lift = (key: string, label: string, bodyweight = false): TemplateTest => ({
+    id: key, templateId: 'tpl-T4', order: 0, key, label, kind: 'lift', attempts: 1, bodyweight,
+  })
+  const res = (testKey: string, extra: Partial<TestResult>, attempt = 1): TestResult => ({
+    id: `${testKey}-${attempt}`, testSessionId: 'ts', testKey, attempt, unit: 'kg', source: 'manual', ...extra,
+  })
+  const tests = (results: TestResult[]): TestWithResults[] =>
+    [lift('sq', 'Back Squat'), lift('pu', 'Pull-Up', true)].map((def) => ({ def, templateId: 'tpl-T4', results: results.filter((r) => r.testKey === def.key) }))
+  const chosen = [
+    { id: 'e1rm-back-squat', kind: 'e1rm' as const, stroke: '', lift: 'Back Squat' },
+    { id: 'maxReps-pull-up', kind: 'maxReps' as const, stroke: '', lift: 'Pull-Up' },
+    { id: 'e1rm-pull-up', kind: 'e1rm' as const, stroke: '', lift: 'Pull-Up' },
+  ]
+
+  it('works out e1RM and max reps from the best attempt', () => {
+    const m = weekMetrics(tests([res('sq', { weight: 85, reps: 7, rir: 3 }), res('sq', { weight: 90, reps: 5, rir: 1 }, 2), res('pu', { reps: 11 })]), chosen)
+    expect(m.derived.map((d) => d.def.id)).toEqual(['e1rm-back-squat', 'maxReps-pull-up', 'e1rm-pull-up'])
+    expect(m.derived[0].lift).toMatchObject({ value: 113.3, weight: 85, reps: 7, rir: 3 })
+    expect(derivedSummary(m.derived[0])).toMatchObject({ value: '113.3 kg', detail: '85 kg × 7 @ RIR 3', short: '113.3 kg' })
+    expect(derivedSummary(m.derived[1])).toMatchObject({ value: '11 reps', detail: 'BW × 11' })
+    // A bodyweight lift has no e1RM.
+    expect(m.derived[2].lift).toBeUndefined()
+  })
+
+  it('counts RIR towards max reps and waits for reps', () => {
+    const t = tests([res('pu', { weight: 5, reps: 8, rir: 2 })])
+    expect(liftMetric('maxReps', t[1])).toMatchObject({ value: 10 })
+    expect(derivedSummary({ def: chosen[1], inputs: [], lift: liftMetric('maxReps', t[1]) })?.detail).toBe('+5 kg × 8 @ RIR 2')
+    expect(liftMetric('e1rm', tests([res('sq', { weight: 85 })])[0])).toBeUndefined()
   })
 })

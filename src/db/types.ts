@@ -395,11 +395,17 @@ export interface Settings extends Row {
   testMetrics?: TestMetricDef[]
 }
 
-/** A derived test metric for one stroke (TEST-6), e.g. the free 200 ÷ 50 pace ratio ('aerobicIndex', its first name). */
+/**
+ * A derived test metric (TEST-6): for one stroke, e.g. the free 200 ÷ 50 pace ratio ('aerobicIndex',
+ * its first name), or for one lift test, e.g. Back Squat e1RM.
+ */
 export interface TestMetricDef {
   id: string
-  kind: 'css' | 'cssShort' | 'aerobicIndex'
+  kind: 'css' | 'cssShort' | 'aerobicIndex' | 'e1rm' | 'maxReps'
+  /** Swim metrics: the stroke. Empty for lift metrics. */
   stroke: string
+  /** Lift metrics: the lift test's name ("Back Squat"), matched in any test session. */
+  lift?: string
 }
 
 export interface CoachSettings {

@@ -58,7 +58,18 @@ function Derived({ metric }: { metric: DerivedMetric }) {
             {notes.length > 0 && <small className="muted"> ({notes.join('; ')})</small>}
           </>
         ) : (
-          <Missing inputs={metric.inputs} otherwise={metric.def.kind === 'aerobicIndex' ? 'both times' : `a ${long.distanceM} slower than the ${short.distanceM}`} />
+          <Missing
+            inputs={metric.inputs}
+            otherwise={
+              metric.def.kind === 'e1rm'
+                ? 'a load and reps'
+                : metric.def.kind === 'maxReps'
+                  ? 'reps'
+                  : metric.def.kind === 'aerobicIndex'
+                    ? 'both times'
+                    : `a ${long.distanceM} slower than the ${short.distanceM}`
+            }
+          />
         )}
       </dd>
     </div>
