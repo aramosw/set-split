@@ -866,3 +866,58 @@ textarea.input--grow {
   font-size: 14px;
   color: var(--muted);
 }
+
+/* DASH-13: coach notes on a session card and in the loggers. */
+.coach-notes {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--note);
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.coach-notes__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.coach-notes__label {
+  display: block;
+  font-family: var(--font-label);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.coach-notes__list {
+  margin: 4px 0 0;
+  padding-left: 18px;
+}
+
+.coach-notes__list li + li {
+  margin-top: 2px;
+}
+
+.coach-notes__input {
+  width: 100%;
+  margin-top: 6px;
+  resize: vertical;
+  font: inherit;
+}
+
+.coach-notes__actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+.coach-notes__add {
+  align-self: flex-start;
+}

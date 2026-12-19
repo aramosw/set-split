@@ -1,4 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks'
+import { noteLines } from '../lib/coachNote'
 import { Wordmark } from '../components/Wordmark'
 import { db } from '../db/db'
 import { useSlotTimes } from '../hooks/useSlotTimes'
@@ -35,6 +36,7 @@ export function SwimSheet({ plannedSessionId }: { plannedSessionId: string }) {
   }
   const { template, sets = [], week, block } = data
   const rows = sheetRows(planned, sets)
+  const notes = noteLines(planned.coachNote)
   // Back to the swim itself (its logger), wherever the sheet was opened from.
   const back = href({ name: 'log', plannedSessionId: planned.id })
 
@@ -63,6 +65,16 @@ export function SwimSheet({ plannedSessionId }: { plannedSessionId: string }) {
             </p>
           </div>
         </header>
+        {notes.length > 0 && (
+          <section className="swim-sheet__notes" aria-label="Coach notes">
+            <h2>Coach Notes</h2>
+            <ul>
+              {notes.map((n, i) => (
+                <li key={i}>{n}</li>
+              ))}
+            </ul>
+          </section>
+        )}
         {rows.length === 0 ? (
           <p>No sets planned.</p>
         ) : (

@@ -363,3 +363,9 @@ export async function moveBack(plannedSessionId: string): Promise<boolean> {
     return true
   })
 }
+
+/** Sets a planned session's coach notes (DASH-13); blank clears them. */
+export async function setCoachNote(plannedSessionId: string, text: string): Promise<void> {
+  const note = text.replace(/\r\n/g, '\n').trim()
+  await patch('plannedSessions', plannedSessionId, { coachNote: note || undefined })
+}

@@ -27,7 +27,7 @@ export const COLUMNS: { [K in SyncedTable]: Partial<Record<keyof SyncedRows[K], 
   },
   plannedSessions: {
     weekPlanId: t, templateId: t, date: t, slot: t, status: t, movedToDate: t, overrides: 'json',
-    swimOverrides: 'json', movedFromDate: t, movedFromSlot: t,
+    swimOverrides: 'json', movedFromDate: t, movedFromSlot: t, coachNote: t,
   },
   exercises: { name: t, unit: t, category: t, fatigueMarker: b, mainLift: b },
   sessions: {

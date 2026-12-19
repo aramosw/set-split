@@ -4,6 +4,7 @@ import { Icon } from '../components/Icon'
 import { NumberInput, TextInput } from '../components/inputs'
 import { LoggerHeader, type ProgressBead } from '../components/LoggerHeader'
 import { MovePanel } from '../components/MovePanel'
+import { CoachNotes } from '../components/CoachNotes'
 import { SwimSetCard } from '../components/SwimSetCard'
 import type { SessionKey } from '../db/logging'
 import { addSwimSet, setSwimOverride } from '../db/swimLogging'
@@ -58,6 +59,7 @@ export function SwimLogger({ sessionKey }: { sessionKey: SessionKey }) {
           }
         />
       )}
+      {planned && <CoachNotes planned={planned} editable />}
 
       {templateEmpty && (
         <p className="muted">

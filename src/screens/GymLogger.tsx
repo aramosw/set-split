@@ -4,6 +4,7 @@ import { AddExerciseButton, ExerciseLogCard } from '../components/ExerciseLogCar
 import { FinishPanel } from '../components/FinishPanel'
 import { LoggerHeader, type ProgressBead } from '../components/LoggerHeader'
 import { MovePanel } from '../components/MovePanel'
+import { CoachNotes } from '../components/CoachNotes'
 import { db } from '../db/db'
 import { keyForPlanned, type SessionKey } from '../db/logging'
 import type { Exercise, PlannedSession } from '../db/types'
@@ -103,6 +104,7 @@ function LoggerBody({ sessionKey }: { sessionKey: SessionKey }) {
       />
       <section className="logger">
         {planned && <MovePanel planned={planned} />}
+        {planned && <CoachNotes planned={planned} editable />}
 
         {rows.length === 0 && (
           <p className="muted">

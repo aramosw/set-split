@@ -175,6 +175,8 @@ export interface PlannedSession extends Row {
   overrides?: Record<string, PrescriptionOverride>
   /** Keyed by template swim set id. */
   swimOverrides?: Record<string, SwimSetOverride>
+  /** Advice for this session from the coach (or the athlete), one point per line (DASH-13). */
+  coachNote?: string
 }
 
 /** kg = loaded · bw = bodyweight (optional added kg) · cm = jumps · s = holds */

@@ -4,6 +4,7 @@ import { confirmAction } from '../lib/confirm'
 import type { LoggedState, PlannedSession, SessionKind, SessionTemplate } from '../db/types'
 import { shownStatus } from '../lib/status'
 import { href } from '../routes'
+import { CoachNotes } from './CoachNotes'
 import { Icon } from './Icon'
 import { useSlotTimes } from '../hooks/useSlotTimes'
 import { KIND_LABEL } from './kinds'
@@ -87,6 +88,8 @@ export function SessionCard({ session, template, lines = [], notes = [], logged 
           })}
         </ul>
       )}
+      {/* Advice is for before and during the session. */}
+      {status !== 'done' && status !== 'skipped' && <CoachNotes planned={session} />}
       {notes.map((n, i) => (
         <p key={i} className="carry-note">
           <b>From Last Time · </b>
