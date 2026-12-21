@@ -1,4 +1,4 @@
-/* Analytics (S7): cards of tests, gym, swim, the fatigue timeline and adherence */
+/* Analytics (S7): cards of tests, gym, swim, check-in and load, and adherence */
 .analytics {
   --chart-gym: var(--gym);
   --chart-swim: var(--swim);
@@ -294,49 +294,25 @@
   box-shadow: inset 0 0 0 2px var(--chart-swim);
 }
 
-/* The fatigue timeline: drawn at pixel size; the lanes' names stay put while the days scroll on a phone */
-.timeline__body {
-  display: flex;
+/* Small charts side by side: test times and test metrics, one per test or metric */
+.analytics__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 14px 16px;
+  margin-top: 8px;
 }
 
-.timeline__labels {
-  flex: none;
-}
-
-.timeline__scroll {
-  flex: 1;
+.analytics__mini {
   min-width: 0;
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
 }
 
-.timeline__svg {
-  display: block;
+.analytics__mini-title {
+  margin: 0 0 2px;
+  font-size: 14px;
+  font-weight: 650;
 }
 
-.timeline__band {
-  fill: var(--tint);
-}
-
-.timeline__lane {
-  font-family: var(--font-label);
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-
-.timeline__check {
-  fill: var(--muted);
-  opacity: 0.55;
-}
-
-.timeline__day {
-  fill: transparent;
-  cursor: pointer;
-}
-
-.timeline__day--on {
-  fill: var(--ink);
-  opacity: 0.06;
-  pointer-events: none;
+.analytics__note {
+  margin: 0 0 6px;
+  font-size: 13px;
 }

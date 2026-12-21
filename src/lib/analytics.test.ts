@@ -12,7 +12,7 @@ import type {
   TestSession,
   WeekPlan,
 } from '../db/types'
-import { adherence, e1rm, gymTrends, swimTrends, testHistory, testValue, withinNoise } from './analytics'
+import { adherence, e1rm, gymTrends, jumpTrend, swimTrends, testHistory, testValue, weeklyLoad, withinNoise, type Timeline } from './analytics'
 
 const week = (id: string, startDate: string, type: WeekPlan['type'] = 'test', weekNo = 0): WeekPlan => ({ id, blockId: 'b', weekNo, startDate, type })
 const planned = (id: string, weekPlanId: string, date: string, extra: Partial<PlannedSession> = {}): PlannedSession => ({
@@ -223,7 +223,44 @@ describe('adherence', () => {
     ]
     expect(adherence(weeks, sessions, '2026-12-16').map((w) => [w.week.id, w.done, w.skipped, w.due])).toEqual([
       ['w1', 2, 1, 3],
-      ['w2', 1, 0, 2],
+      ['w2', 1, 0, 1],
+    ])
+    // Today's session counts once logged.
+    const logged = sessions.map((p) => (p.id === 'e' ? { ...p, status: 'done' as const } : p))
+    expect(adherence(weeks, logged, '2026-12-16')[1].due).toBe(2)
+  })
+})
+
+describe('weekly load and jump trend', () => {
+  const day = (date: string, gym: number, swim: number, jump?: number) => ({ date, level: 'green' as const, signals: 0, gym, swim, jump })
+  const timeline: Timeline = {
+    days: [day('2026-12-07', 490, 840, 222), day('2026-12-09', 300, 600), day('2026-12-14', 490, 0, 239), day('2026-12-15', 0, 600)],
+    weeks: [
+      { startDate: '2026-12-07', weekNo: 1, type: 'normal' },
+      { startDate: '2026-12-14', weekNo: 2, type: 'normal' },
+      { startDate: '2026-12-21', weekNo: 3, type: 'normal' },
+    ],
+    jumpName: 'Broad Jump',
+  }
+
+  it('sums sRPE per started week', () => {
+    expect(weeklyLoad(timeline)).toEqual([
+      { startDate: '2026-12-07', weekNo: 1, gym: 790, swim: 1440 },
+      { startDate: '2026-12-14', weekNo: 2, gym: 490, swim: 600 },
+    ])
+  })
+
+  it('puts test-week jumps on the training line, in date order', () => {
+    const tests = {
+      weeks: [{ week: { id: 'w0', blockId: 'b', weekNo: 0, startDate: '2026-11-30', type: 'test' as const }, metrics: { reps: [], derived: [], jumps: [] }, entered: true }],
+      rows: [{ id: 'T4:bj', def: { key: 'bj', label: 'Broad Jump', kind: 'jump' as const }, lowerIsBetter: false, cells: [{ weekPlanId: 'w0', value: { value: 219, unit: 'cm' as const } }] }],
+    } as unknown as Parameters<typeof jumpTrend>[1]
+    const j = jumpTrend(timeline, tests)
+    expect(j.name).toBe('Broad Jump')
+    expect(j.points.map((p) => [p.date, p.cm, p.test])).toEqual([
+      ['2026-11-30', 219, true],
+      ['2026-12-07', 222, false],
+      ['2026-12-14', 239, false],
     ])
   })
 })

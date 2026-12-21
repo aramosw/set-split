@@ -1,15 +1,14 @@
 import type { CSSProperties } from 'react'
-import { Key, LineChart, Scatter } from '../components/charts'
-import { FatigueTimeline } from '../components/FatigueTimeline'
+import { Key, LineChart, type LinePoint } from '../components/charts'
 import { Icon } from '../components/Icon'
 import { WaterHeader } from '../components/pool/Water'
 import { useAnalytics, type AnalyticsView } from '../hooks/useAnalytics'
-import type { LiftTrend, SwimTrends, TestHistory, TestRow, TestValue, WeekAdherence } from '../lib/analytics'
+import { jumpTrend, weeklyLoad, type LiftTrend, type SwimTrends, type TestHistory, type TestRow, type TestValue, type Timeline, type WeekAdherence } from '../lib/analytics'
 import { appToday } from '../lib/clock'
 import { formatDayMonth, formatRange } from '../lib/dates'
 import { metricLabel } from '../lib/metricCatalogue'
 import { formatSwimTime } from '../lib/swimTime'
-import { derivedSummary } from '../lib/testMetrics'
+import { derivedSummary, type DerivedMetric } from '../lib/testMetrics'
 import { href } from '../routes'
 
 const kg = (v: number) => `${Math.round(v * 10) / 10} kg`
@@ -17,7 +16,7 @@ const secs = (v: number) => `${formatSwimTime(Math.round(v * 100) / 100)}${v < 6
 const pace = (v: number) => `${formatSwimTime(Math.round(v * 10) / 10)} /100`
 const signed = (v: number, unit: string) => `${v > 0 ? '+' : v < 0 ? '−' : '±'}${Math.abs(v)} ${unit}`
 
-/** S7: tests, gym, swim, fatigue and adherence across a block, on the phone and the laptop. */
+/** S7: tests, gym, swim, check-in, load and adherence across a block, on the phone and the laptop. */
 export function AnalyticsScreen({ blockId }: { blockId?: string }) {
   const today = appToday()
   const view = useAnalytics(blockId, today)
@@ -37,21 +36,13 @@ export function AnalyticsScreen({ blockId }: { blockId?: string }) {
         <div className="analytics">
           <div className="analytics__col">
             <TestsCard tests={view.tests} />
-            <GymCard lifts={view.lifts} noMainLifts={view.noMainLifts} />
+            <GymCard lifts={view.lifts} noMainLifts={view.noMainLifts} jump={jumpTrend(view.timeline, view.tests)} liftMetrics={metricSeries(view.tests).filter((m) => !m.swim)} />
           </div>
           <div className="analytics__col">
-            <SwimCard swim={view.swim} />
+            <SwimCard swim={view.swim} tests={view.tests} />
             <AdherenceCard weeks={view.adherence} />
+            <CheckInCard timeline={view.timeline} />
           </div>
-          <section className="card panel analytics__wide" aria-labelledby="timeline-heading">
-            <div className="card__head">
-              <h2 id="timeline-heading" className="card__title">
-                Fatigue Timeline
-              </h2>
-              <span className="muted">Tap a day</span>
-            </div>
-            {view.timeline ? <FatigueTimeline timeline={view.timeline} /> : <p className="muted">The block hasn&apos;t started yet.</p>}
-          </section>
         </div>
       )}
     </>
@@ -237,7 +228,17 @@ function DerivedRow({ id, tests }: { id: string; tests: TestHistory }) {
 // ---------------------------------------------------------------------------------------------
 // Gym
 
-function GymCard({ lifts, noMainLifts }: { lifts: LiftTrend[]; noMainLifts: boolean }) {
+function GymCard({
+  lifts,
+  noMainLifts,
+  jump,
+  liftMetrics,
+}: {
+  lifts: LiftTrend[]
+  noMainLifts: boolean
+  jump: ReturnType<typeof jumpTrend>
+  liftMetrics: MetricSeries[]
+}) {
   return (
     <section className="card panel" aria-labelledby="gym-heading">
       <div className="card__head">
@@ -280,6 +281,40 @@ function GymCard({ lifts, noMainLifts }: { lifts: LiftTrend[]; noMainLifts: bool
           </div>
         ))
       )}
+      {jump.points.length > 0 && (
+        <div className="analytics__series">
+          <h3 className="analytics__series-title">{jump.name ?? 'Jump'}</h3>
+          <LineChart
+            label={`${jump.name ?? 'Jump'}, best per day`}
+            colour="var(--chart-gym)"
+            format={(v) => `${v} cm`}
+            formatTick={String}
+            points={jump.points.map((p) => ({ date: p.date, value: p.cm, hollow: p.test, detail: p.test ? 'Test week' : 'Training' }))}
+          />
+          <div className="chart__legend">
+            <Key colour="var(--chart-gym)" shape="dot">
+              Training
+            </Key>
+            <span className="chart-key">
+              <i className="chart-key__mark chart-key__mark--hollow" aria-hidden="true" />
+              Test week
+            </span>
+          </div>
+        </div>
+      )}
+      {liftMetrics.length > 0 && (
+        <div className="analytics__series">
+          <h3 className="analytics__series-title">Test Metrics</h3>
+          <div className="analytics__grid">
+            {liftMetrics.map((m) => (
+              <div key={m.id} className="analytics__mini">
+                <h4 className="analytics__mini-title">{m.title}</h4>
+                <LineChart label={`${m.title} per test week`} colour="var(--chart-gym)" format={m.format} height={120} points={m.points} />
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
     </section>
   )
 }
@@ -287,18 +322,18 @@ function GymCard({ lifts, noMainLifts }: { lifts: LiftTrend[]; noMainLifts: bool
 // ---------------------------------------------------------------------------------------------
 // Swim
 
-function SwimCard({ swim }: { swim: SwimTrends }) {
-  const timed = swim.speedBests.length > 0 || swim.breastAerobic.length > 0
-  const empty = !timed && swim.strokeVsPace.length === 0 && swim.counts.length === 0 && swim.racePace.length === 0
+function SwimCard({ swim, tests }: { swim: SwimTrends; tests: TestHistory }) {
+  const times = tests.rows.filter((r) => r.def.kind === 'swim' && r.cells.some((c) => c.value))
+  const metrics = metricSeries(tests).filter((m) => m.swim)
+  const empty = swim.racePace.length === 0 && times.length === 0 && metrics.length === 0
   return (
     <section className="card panel" aria-labelledby="swim-heading">
       <div className="card__head">
         <h2 id="swim-heading" className="card__title">
           Swim
         </h2>
-        {timed && <span className="muted">Times: higher is faster</span>}
       </div>
-      {empty && <p className="muted">Log stroke counts, reps held or times to see them here.</p>}
+      {empty && <p className="muted">Log race-pace misses or enter a test week to see them here.</p>}
       {swim.racePace.map((g) => (
         <div key={g.label} className="analytics__series">
           <h3 className="analytics__series-title">Race-Pace Reps Made · {g.label}</h3>
@@ -311,73 +346,34 @@ function SwimCard({ swim }: { swim: SwimTrends }) {
             points={g.points.map((p) => ({
               date: p.date,
               value: p.made,
-              detail: `of ${p.reps} · ${p.misses.length ? `misses ${p.misses.join(', ')}` : 'no misses'}`,
+              detail: `of ${p.reps} · ${p.misses.length ? `first miss at ${p.misses[0]} · misses ${p.misses.join(', ')}` : 'no misses'}`,
             }))}
           />
         </div>
       ))}
-      {swim.counts.map((g) => (
-        <div key={g.label} className="analytics__series">
-          <h3 className="analytics__series-title">
-            {g.unit === 'kicks' ? 'Kicks' : 'Strokes'} · {g.label}
-          </h3>
-          <LineChart
-            label={`${g.unit} per length, ${g.label}`}
-            colour="var(--chart-swim)"
-            format={(v) => `${v} ${g.unit}`}
-            formatTick={String}
-            whole
-            points={g.points.map((p) => ({
-              date: p.date,
-              value: p.value,
-              detail: p.first !== undefined && p.last !== undefined && p.first !== p.last ? `first ${p.first}, last ${p.last}` : undefined,
-            }))}
-          />
-        </div>
-      ))}
-      {swim.speedBests.map((g) => (
-        <div key={g.label} className="analytics__series">
-          <h3 className="analytics__series-title">Speed Best · {g.label}</h3>
-          <LineChart
-            label={`Best ${g.label} rep per session`}
-            colour="var(--chart-swim)"
-            format={secs}
-            invert
-            points={g.points.map((p) => ({ date: p.date, value: p.value, hollow: p.paceClock, detail: p.paceClock ? 'Pace Clock ±1 s' : undefined }))}
-          />
-        </div>
-      ))}
-      {swim.breastAerobic.length > 0 && (
+      {times.length > 0 && (
         <div className="analytics__series">
-          <h3 className="analytics__series-title">Breaststroke Aerobic Pace</h3>
-          <LineChart
-            label="Breaststroke aerobic pace per 100 m"
-            colour="var(--chart-swim)"
-            format={pace}
-            invert
-            points={swim.breastAerobic.map((p) => ({
-              date: p.date,
-              value: p.pace100S,
-              hollow: p.paceClock,
-              detail: [p.strokeCount !== undefined ? `SC ${p.strokeCount}` : '', p.paceClock ? 'Pace Clock ±1 s' : ''].filter(Boolean).join(' · ') || undefined,
-            }))}
-          />
+          <h3 className="analytics__series-title">Test Times</h3>
+          <p className="muted analytics__note">Best per test week. Higher on the chart is faster.</p>
+          <div className="analytics__grid">
+            {times.map((row) => (
+              <TestChart key={row.id} title={row.def.label} points={rowPoints(row, tests)} format={secs} invert />
+            ))}
+          </div>
         </div>
       )}
-      {swim.strokeVsPace.slice(0, 2).map((g) => (
-        <div key={g.label} className="analytics__series">
-          <h3 className="analytics__series-title">Stroke Count vs Time · {g.label}</h3>
-          <Scatter
-            label={`Stroke count against time for ${g.label} reps`}
-            colour="var(--chart-swim)"
-            xLabel="Time (s) against strokes per length"
-            formatX={(v) => formatSwimTime(Math.round(v * 100) / 100)}
-            formatY={(v) => `${v}`}
-            points={g.points.map((p) => ({ x: p.timeS, y: p.strokeCount, date: p.date }))}
-          />
+      {metrics.length > 0 && (
+        <div className="analytics__series">
+          <h3 className="analytics__series-title">Test Metrics</h3>
+          <p className="muted analytics__note">Lower is better for both CSS pace and the pace ratio, so up is better here too.</p>
+          <div className="analytics__grid">
+            {metrics.map((m) => (
+              <TestChart key={m.id} title={m.title} points={m.points} format={m.format} invert={m.invert} />
+            ))}
+          </div>
         </div>
-      ))}
-      {timed && (
+      )}
+      {(times.length > 0 || metrics.length > 0) && (
         <div className="chart__legend">
           <Key colour="var(--chart-swim)" shape="dot">
             Video or watch
@@ -390,6 +386,57 @@ function SwimCard({ swim }: { swim: SwimTrends }) {
       )}
     </section>
   )
+}
+
+/** One test's (or metric's) value per test week; one point until the retest. */
+function TestChart({ title, points, format, invert }: { title: string; points: LinePoint[]; format: (v: number) => string; invert?: boolean }) {
+  return (
+    <div className="analytics__mini">
+      <h4 className="analytics__mini-title">{title}</h4>
+      <LineChart label={`${title} per test week`} colour="var(--chart-swim)" format={format} invert={invert} height={120} points={points} />
+    </div>
+  )
+}
+
+const weekOf = (tests: TestHistory, weekPlanId: string) => tests.weeks.find((w) => w.week.id === weekPlanId)?.week
+
+/** A test row's values, dated by the test week's Monday. */
+function rowPoints(row: TestRow, tests: TestHistory): LinePoint[] {
+  return row.cells.flatMap((c) => {
+    const week = weekOf(tests, c.weekPlanId)
+    if (!c.value || !week) return []
+    return [{ date: week.startDate, value: c.value.value, hollow: c.value.source === 'pace_clock', detail: `Week ${week.weekNo}` }]
+  })
+}
+
+interface MetricSeries {
+  id: string
+  title: string
+  swim: boolean
+  points: LinePoint[]
+  format: (v: number) => string
+  invert: boolean
+}
+
+/** Each chosen metric (TEST-6) across the test weeks, as numbers to chart. */
+function metricSeries(tests: TestHistory): MetricSeries[] {
+  return derivedIds(tests).flatMap((id) => {
+    const points: LinePoint[] = []
+    let def: DerivedMetric['def'] | undefined
+    for (const w of tests.weeks) {
+      const d = w.metrics.derived.find((x) => x.def.id === id)
+      if (!d) continue
+      def = d.def
+      const value = d.css?.pace100S ?? d.aerobic?.index ?? d.lift?.value
+      if (value === undefined) continue
+      const paceClock = d.css?.paceClock ?? d.aerobic?.paceClock ?? false
+      points.push({ date: w.week.startDate, value, hollow: paceClock, detail: `Week ${w.week.weekNo} · ${derivedSummary(d)?.detail ?? ''}` })
+    }
+    if (!def || points.length === 0) return []
+    const lift = def.kind === 'e1rm' || def.kind === 'maxReps'
+    const format = def.kind === 'css' || def.kind === 'cssShort' ? pace : def.kind === 'aerobicIndex' ? (v: number) => v.toFixed(3) : def.kind === 'e1rm' ? kg : (v: number) => `${v} reps`
+    return [{ id, title: metricLabel(def), swim: !lift, points, format, invert: !lift }]
+  })
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -427,6 +474,55 @@ function AdherenceCard({ weeks }: { weeks: WeekAdherence[] }) {
             </li>
           ))}
         </ul>
+      )}
+    </section>
+  )
+}
+
+// ---------------------------------------------------------------------------------------------
+// Check-in and load
+
+/** The daily check-in (mean of the four items) and the weekly sRPE, in place of the fatigue timeline. */
+function CheckInCard({ timeline }: { timeline?: Timeline }) {
+  const checks = (timeline?.days ?? []).flatMap((d) => (d.readiness !== undefined ? [{ date: d.date, value: d.readiness }] : []))
+  const load = timeline ? weeklyLoad(timeline) : []
+  return (
+    <section className="card panel" aria-labelledby="checkin-heading">
+      <div className="card__head">
+        <h2 id="checkin-heading" className="card__title">
+          Check-In and Load
+        </h2>
+      </div>
+      {!timeline ? (
+        <p className="muted">The block hasn&apos;t started yet.</p>
+      ) : (
+        <>
+          <div className="analytics__series">
+            <h3 className="analytics__series-title">Daily Check-In</h3>
+            <p className="muted analytics__note">Mean of sleep, soreness, stress and motivation, 1–5. Higher is fresher.</p>
+            {checks.length === 0 ? (
+              <p className="muted">No check-ins yet.</p>
+            ) : (
+              <LineChart label="Daily check-in, mean of four items out of 5" colour="var(--chart-swim)" format={(v) => `${v} / 5`} points={checks} />
+            )}
+          </div>
+          <div className="analytics__series">
+            <h3 className="analytics__series-title">Weekly Load</h3>
+            <p className="muted analytics__note">sRPE: session RPE × minutes, gym and swim together.</p>
+            <LineChart
+              label="Weekly load, sRPE"
+              colour="var(--chart-gym)"
+              format={(v) => `${v.toLocaleString('en-GB')} sRPE`}
+              formatTick={(v) => v.toLocaleString('en-GB')}
+              whole
+              points={load.map((w) => ({
+                date: w.startDate,
+                value: w.gym + w.swim,
+                detail: `Week ${w.weekNo} · gym ${w.gym.toLocaleString('en-GB')} · swim ${w.swim.toLocaleString('en-GB')}`,
+              }))}
+            />
+          </div>
+        </>
       )}
     </section>
   )

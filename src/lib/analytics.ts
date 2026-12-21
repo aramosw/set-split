@@ -525,17 +525,21 @@ export interface WeekAdherence {
   /** Done or partly done. */
   done: number
   skipped: number
-  /** Planned on or before today. */
+  /** Planned before today, or today and already done, partly done or skipped. */
   due: number
 }
 
-/** Per week up to today: sessions done (or partly done) out of those due, and those skipped. */
+/**
+ * Per week up to today: sessions done (or partly done) out of those due, and those skipped. A session
+ * later today isn't due until it's logged or skipped, so the tally doesn't dip each morning.
+ */
 export function adherence(weeks: WeekPlan[], planned: PlannedSession[], today: IsoDate): WeekAdherence[] {
   return [...weeks]
     .filter((w) => w.startDate <= today)
     .sort((a, b) => a.startDate.localeCompare(b.startDate))
     .map((week) => {
-      const due = planned.filter((p) => p.weekPlanId === week.id && p.date <= today)
+      const settled = (p: PlannedSession) => p.status === 'done' || p.status === 'partial' || p.status === 'skipped'
+      const due = planned.filter((p) => p.weekPlanId === week.id && (p.date < today || (p.date === today && settled(p))))
       return {
         week,
         done: due.filter((p) => p.status === 'done' || p.status === 'partial').length,
@@ -543,4 +547,52 @@ export function adherence(weeks: WeekPlan[], planned: PlannedSession[], today: I
         due: due.length,
       }
     })
+}
+
+// ---------------------------------------------------------------------------------------------
+// Check-in, load and jump (ANA-4, as amended 21 Dec 2026)
+
+export interface WeekLoad {
+  startDate: IsoDate
+  weekNo: number
+  gym: number
+  swim: number
+}
+
+/** sRPE per week of the timeline, gym and swim, weeks that have started only. */
+export function weeklyLoad(timeline: Timeline): WeekLoad[] {
+  return timeline.weeks.map((w) => {
+    const days = timeline.days.filter((d) => d.date >= w.startDate && d.date <= addDays(w.startDate, 6))
+    return {
+      startDate: w.startDate,
+      weekNo: w.weekNo,
+      gym: days.reduce((a, d) => a + d.gym, 0),
+      swim: days.reduce((a, d) => a + d.swim, 0),
+    }
+  }).filter((w) => timeline.days.some((d) => d.date >= w.startDate))
+}
+
+export interface JumpPoint {
+  date: IsoDate
+  cm: number
+  /** From a test week, not a training session. */
+  test: boolean
+}
+
+/**
+ * The marker jump's best per training day, with the same jump's test-week results (matched by name),
+ * so the two read on one line.
+ */
+export function jumpTrend(timeline: Timeline | undefined, tests: TestHistory): { name?: string; points: JumpPoint[] } {
+  const name = timeline?.jumpName
+  const training: JumpPoint[] = (timeline?.days ?? []).flatMap((d) => (d.jump !== undefined ? [{ date: d.date, cm: d.jump, test: false }] : []))
+  const row = tests.rows.find((r) => r.def.kind === 'jump' && (!name || r.def.label.toLowerCase() === name.toLowerCase()))
+  const tested: JumpPoint[] = row
+    ? row.cells.flatMap((c) => {
+        const week = tests.weeks.find((w) => w.week.id === c.weekPlanId)
+        return c.value && week ? [{ date: week.week.startDate, cm: c.value.value, test: true }] : []
+      })
+    : []
+  const points = [...tested, ...training].sort((a, b) => a.date.localeCompare(b.date))
+  return { name: name ?? row?.def.label, points }
 }
